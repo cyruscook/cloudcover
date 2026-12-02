@@ -119,6 +119,7 @@ fn ruby_emits_terraform_policy() -> Result<(), Box<dyn Error>> {
 fn ruby_reports_missing_service_gem() -> Result<(), Box<dyn Error>> {
     let gem_path = fixture("aws-ruby-sdk");
     let output = policy("ruby", "aws-ruby-sdk")
+        .env_remove("BUNDLE_PATH")
         .env("GEM_HOME", &gem_path)
         .env("GEM_PATH", &gem_path)
         .output()?;
