@@ -49,9 +49,33 @@ pub(crate) fn lookup(method: &ApiMethod) -> Option<&'static OperationDisposition
     generated::GLOBAL_SCOPE_AUTHORIZATION_DISPOSITIONS
         .iter()
         .chain(generated::PRIVILEGED_AUTHORIZATION_DISPOSITIONS)
+        .chain(INCOMPLETE_OPERATION_AUTHORIZATION)
         .chain(generated::AUTHORIZATION_DISPOSITIONS)
         .find(|d| d.service == method.service() && d.operation == method.name())
 }
+
+// The pinned action-only Payments document synthesizes same-name operations,
+// but does not establish their complete authorization. New SDK mappings must not
+// turn that incomplete evidence into a usable policy. Keep these exact operations
+// blocked until a separately reviewed source change establishes the full mapping;
+// neither a future catalog change nor conditional opt-in acknowledges that review.
+const BILLING_REVIEW_MESSAGE: &str = "Incomplete operation authorization: the historical action-only SAR does not establish the full requirements for this Payments operation. AWS's operation table also lists aws-portal:ViewPaymentMethods. Policy generation is blocked for the entire request in both conditional modes. Review the operation-level mapping and billing authorization before supplying a separately reviewed policy; no additional billing permission is automatically granted.";
+const INCOMPLETE_OPERATION_AUTHORIZATION: &[OperationDisposition] = &[
+    OperationDisposition {
+        service: "payments",
+        operation: "GetPaymentInstrument",
+        kind: "manual_review",
+        message: BILLING_REVIEW_MESSAGE,
+        source: "https://docs.aws.amazon.com/service-authorization/latest/reference/list_payments.html",
+    },
+    OperationDisposition {
+        service: "payments",
+        operation: "ListPaymentInstruments",
+        kind: "manual_review",
+        message: BILLING_REVIEW_MESSAGE,
+        source: "https://docs.aws.amazon.com/service-authorization/latest/reference/list_payments.html",
+    },
+];
 
 pub(crate) fn ensure_policy_supported(method: &ApiMethod) -> Result<(), AwsError> {
     if let Some(diagnostic) = lookup(method)
