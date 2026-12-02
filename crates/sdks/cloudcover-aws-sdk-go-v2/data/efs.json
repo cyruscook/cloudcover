@@ -2016,6 +2016,38 @@
       "module_version": "1.51.6",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.51.7",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.51.8",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.52.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/efs",
+          "Client",
+          "CreateMountSession",
+          [
+            [
+              "elasticfilesystem",
+              "CreateMountSession"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.52.1",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

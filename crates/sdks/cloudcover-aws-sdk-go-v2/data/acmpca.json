@@ -1806,6 +1806,115 @@
       "module_version": "1.57.0",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.57.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.57.2",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.57.3",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.58.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/acmpca",
+          "Client",
+          "BatchCreateCertificateAuthorityReplica",
+          [
+            [
+              "acm-pca",
+              "BatchCreateCertificateAuthorityReplica"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/acmpca",
+          "Client",
+          "CreateCertificateAuthorityAssociation",
+          [
+            [
+              "acm-pca",
+              "CreateCertificateAuthorityAssociation"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/acmpca",
+          "Client",
+          "CreateCertificateAuthorityReplica",
+          [
+            [
+              "acm-pca",
+              "CreateCertificateAuthorityReplica"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/acmpca",
+          "Client",
+          "DeleteCertificateAuthorityAssociation",
+          [
+            [
+              "acm-pca",
+              "DeleteCertificateAuthorityAssociation"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/acmpca",
+          "Client",
+          "ListCertificateAuthorityAssociations",
+          [
+            [
+              "acm-pca",
+              "ListCertificateAuthorityAssociations"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/acmpca",
+          "Client",
+          "ListCertificateAuthorityReplicas",
+          [
+            [
+              "acm-pca",
+              "ListCertificateAuthorityReplicas"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/acmpca",
+          "ListCertificateAuthorityAssociationsPaginator",
+          "NextPage",
+          [
+            [
+              "acm-pca",
+              "ListCertificateAuthorityAssociations"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/acmpca",
+          "ListCertificateAuthorityReplicasPaginator",
+          "NextPage",
+          [
+            [
+              "acm-pca",
+              "ListCertificateAuthorityReplicas"
+            ]
+          ]
+        ]
+      ]
     }
   ]
 }

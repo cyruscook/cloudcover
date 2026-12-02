@@ -4203,6 +4203,87 @@
       "module_version": "1.46.6",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.46.7",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.46.8",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.47.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.47.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.48.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/redshiftserverless",
+          "Client",
+          "CreateRoleAssociation",
+          [
+            [
+              "redshift-serverless",
+              "CreateRoleAssociation"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/redshiftserverless",
+          "Client",
+          "DeleteRoleAssociation",
+          [
+            [
+              "redshift-serverless",
+              "DeleteRoleAssociation"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/redshiftserverless",
+          "Client",
+          "GetExpressConfiguration",
+          [
+            [
+              "redshift-serverless",
+              "GetExpressConfiguration"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/redshiftserverless",
+          "Client",
+          "ListRoleAssociations",
+          [
+            [
+              "redshift-serverless",
+              "ListRoleAssociations"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/redshiftserverless",
+          "Client",
+          "UpdateExpressConfiguration",
+          [
+            [
+              "redshift-serverless",
+              "UpdateExpressConfiguration"
+            ]
+          ]
+        ]
+      ]
     }
   ]
 }
