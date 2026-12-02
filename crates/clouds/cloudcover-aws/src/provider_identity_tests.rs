@@ -1,6 +1,26 @@
 use super::*;
 
 #[test]
+fn installed_client_models_keep_their_service_identity() -> Result<(), AwsError> {
+    let provider = AwsProvider::new();
+    assert_eq!(
+        provider.resolve_client_operation("SFN", "StartExecution")?,
+        ApiMethod::new("states", "StartExecution")
+    );
+    assert!(
+        provider
+            .resolve_client_operation("AppConfigCloudExtension", "GetConfiguration")
+            .is_err()
+    );
+    assert!(
+        provider
+            .resolve_client_operation("S3", "CreateUser")
+            .is_err()
+    );
+    Ok(())
+}
+
+#[test]
 fn cloud_extension_identity_precedes_a_known_signing_name() {
     for package in [
         "github.com/aws/aws-sdk-go-v2/service/appconfigcloudextension",

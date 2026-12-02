@@ -76,6 +76,47 @@ versions; for example, document `GetCommand` requires DynamoDB `GetItem`
 permissions.
 When present, `tsconfig.json` or `jsconfig.json` sets the project entrypoints.
 
+## Usage: Python (boto3)
+
+Run CloudCover with the Python environment that contains your project's boto3
+and botocore. For a project with a virtual environment:
+
+```sh
+CLOUDCOVER_PYTHON=./.venv/bin/python cloudcover policy --language python .
+```
+
+CloudCover defaults to `python3` on Unix and `python` on Windows. It parses
+`.py` files and resolves low-level client calls against the selected
+interpreter's installed botocore models. For example,
+`boto3.client("s3").list_objects_v2(Bucket="reports")` requires
+`s3:ListBucket`. Literal service names, import aliases and clients created
+through a boto3 session are supported. High-level resources, transfer helpers,
+and dynamically selected methods fall outside this analysis.
+
+## Usage: Ruby (AWS SDK v3)
+
+Install your project's bundled gems and run from the project directory with
+Ruby 2.7 or later on `PATH`:
+
+```sh
+bundle install
+cloudcover policy --language ruby .
+```
+
+CloudCover parses `.rb` files and reads the generated operation models in the
+installed service gems, including the STS model in `aws-sdk-core`. For
+example, `Aws::States::Client.new.start_execution(...)`
+maps to `states:StartExecution`. When a Bundler lockfile is present, CloudCover
+uses its service gem versions. It looks in RubyGems paths and the bundle under
+`vendor/bundle` or `BUNDLE_PATH`. Without a lockfile it uses the newest
+installed stable version of each service gem when available.
+
+Both analyzers work offline with the installed SDKs and support JSON and
+`--format terraform`. Calls through application wrappers, clients shared
+across files, metaprogramming, or dynamic imports can escape static analysis.
+A recognized call with an unavailable SDK model or
+an unresolved authorization mapping stops policy generation.
+
 ## Scheduled mapping updates
 
 GitHub Actions refreshes Terraform AWS provider data and the AWS SDK mappings

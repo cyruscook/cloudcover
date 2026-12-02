@@ -11,7 +11,7 @@ pub use api_method::ApiMethod;
 pub use language::Language;
 pub use method_reference::{
     GoMethodReference, JavaScriptMethodReference, MethodReference, PythonMethodReference,
-    TerraformMethodReference,
+    RubyMethodReference, TerraformMethodReference,
 };
 pub use provider::CloudProvider;
 pub use sdk::{ResolvedSdk, Sdk, SdkModule, SdkModuleReplacement};

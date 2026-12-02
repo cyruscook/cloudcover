@@ -181,7 +181,7 @@ fn emits_terraform_hcl_policy_document() -> Result<(), Box<dyn Error>> {
 #[test]
 fn unsupported_language_is_usage_error() -> Result<(), Box<dyn Error>> {
     let fixture = fixture_dir().to_string_lossy().into_owned();
-    let output = run_policy(&["policy", "--language", "python", &fixture])?;
+    let output = run_policy(&["policy", "--language", "rust", &fixture])?;
 
     assert_eq!(output.status.code(), Some(2));
     Ok(())

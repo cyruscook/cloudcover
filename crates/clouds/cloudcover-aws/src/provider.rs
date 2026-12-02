@@ -16,6 +16,24 @@ impl AwsProvider {
         Self
     }
 
+    /// Resolves an exact operation from an installed AWS SDK service model.
+    /// Supply the model's service ID (for example, `SFN` for Step Functions).
+    /// A signing name can be shared by several different clients.
+    ///
+    /// # Errors
+    /// Returns [`AwsError::UnknownApiMethod`] if the catalog cannot identify
+    /// the operation for this service.
+    pub fn resolve_client_operation(
+        &self,
+        sdk_service_id: &str,
+        operation: &str,
+    ) -> Result<ApiMethod, AwsError> {
+        catalog_api_method(sdk_service_id, operation).ok_or_else(|| AwsError::UnknownApiMethod {
+            service: sdk_service_id.to_owned(),
+            name: operation.to_owned(),
+        })
+    }
+
     /// Returns a reviewed diagnostic, including exact legacy operations absent
     /// from the current catalog. Check `blocks_policy()` to distinguish retained
     /// reviewed legacy mappings (warnings) from removed/manual/retired blockers.

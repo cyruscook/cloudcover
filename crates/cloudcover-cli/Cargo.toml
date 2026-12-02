@@ -20,6 +20,7 @@ disabled-strategies = ["quick-install", "compile"]
 pkg-fmt = "zip"
 
 [dependencies]
+cloudcover = { version = "0.4.1", path = "../cloudcover" }
 cloudcover-aws = { version = "0.4.1", path = "../clouds/cloudcover-aws" }
 cloudcover-core = { version = "0.4.1", path = "../cloudcover-core" }
 cloudcover-go = { version = "0.4.1", path = "../langs/cloudcover-go" }
