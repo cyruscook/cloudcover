@@ -1,0 +1,87 @@
+{
+  "source": "https://servicereference.us-east-1.amazonaws.com/v1/assurance/assurance.json",
+  "artifact_sha256": "b80666d06b64a7f42862c5954bf35f9968ffca5ec818d63f754bff68354bd289",
+  "source_version": "v1.5",
+  "retrieved_at": "2026-12-02T12:10:35.670371+00:00",
+  "operations": [
+    {
+      "Name": "AcceptInvitation",
+      "AuthorizedActions": [
+        {
+          "Name": "AcceptInvitation",
+          "Service": "assurance"
+        },
+        {
+          "Name": "PassRole",
+          "Context": {
+            "iam:PassedToService": [
+              "assurance.amazonaws.com"
+            ]
+          },
+          "Service": "iam"
+        }
+      ],
+      "SDK": [
+        {
+          "Name": "assurance",
+          "Method": "accept_invitation",
+          "Package": "Boto3"
+        }
+      ]
+    },
+    {
+      "Name": "CreateEnvironment",
+      "AuthorizedActions": [
+        {
+          "Name": "CreateEnvironment",
+          "Service": "assurance"
+        },
+        {
+          "Name": "PassRole",
+          "Context": {
+            "iam:PassedToService": [
+              "assurance.amazonaws.com"
+            ]
+          },
+          "Service": "iam"
+        },
+        {
+          "Name": "TagResource",
+          "Service": "assurance"
+        }
+      ],
+      "SDK": [
+        {
+          "Name": "assurance",
+          "Method": "create_environment",
+          "Package": "Boto3"
+        }
+      ]
+    },
+    {
+      "Name": "UpdateEnvironment",
+      "AuthorizedActions": [
+        {
+          "Name": "PassRole",
+          "Context": {
+            "iam:PassedToService": [
+              "assurance.amazonaws.com"
+            ]
+          },
+          "Service": "iam"
+        },
+        {
+          "Name": "UpdateEnvironment",
+          "Service": "assurance"
+        }
+      ],
+      "SDK": [
+        {
+          "Name": "assurance",
+          "Method": "update_environment",
+          "Package": "Boto3"
+        }
+      ]
+    }
+  ]
+}
