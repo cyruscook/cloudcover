@@ -1,0 +1,50 @@
+use super::*;
+
+#[test]
+fn cloud_extension_identity_precedes_a_known_signing_name() {
+    for package in [
+        "github.com/aws/aws-sdk-go-v2/service/appconfigcloudextension",
+        "@aws-sdk/client-appconfigcloudextension",
+    ] {
+        let source = [
+            ("appconfig", "GetConfiguration"),
+            ("appconfig", "GetFlag"),
+            ("appconfigdata", "GetLatestConfiguration"),
+            ("appconfig", "StartConfigurationSession"),
+        ];
+        let (resolved, unresolved) = resolve_sdk_operations(package, source.into_iter());
+        assert_eq!(resolved, Vec::<ApiMethod>::new());
+        assert_eq!(
+            unresolved,
+            source
+                .into_iter()
+                .map(|(service, name)| ApiMethod::new(service, name))
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn legacy_appconfig_and_appconfig_data_keep_their_identity() {
+    for package in [
+        "github.com/aws/aws-sdk-go-v2/service/appconfig",
+        "github.com/aws/aws-sdk-go/service/appconfig",
+        "@aws-sdk/client-appconfig",
+    ] {
+        assert_eq!(
+            catalog_sdk_api_method(package, "appconfig", "GetConfiguration"),
+            Some(ApiMethod::new("appconfig", "GetConfiguration"))
+        );
+    }
+    for package in [
+        "github.com/aws/aws-sdk-go-v2/service/appconfigdata",
+        "@aws-sdk/client-appconfigdata",
+    ] {
+        for name in ["GetLatestConfiguration", "StartConfigurationSession"] {
+            assert_eq!(
+                catalog_sdk_api_method(package, "appconfig", name),
+                Some(ApiMethod::new("appconfig", name))
+            );
+        }
+    }
+}

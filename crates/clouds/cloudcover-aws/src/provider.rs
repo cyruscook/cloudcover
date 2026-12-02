@@ -558,6 +558,19 @@ fn catalog_api_method(service: &str, name: &str) -> Option<ApiMethod> {
 }
 
 fn catalog_sdk_api_method(package: &str, service: &str, name: &str) -> Option<ApiMethod> {
+    // These clients call the local Cloud Extensions runtime, not the legacy
+    // AppConfig API. Their shared signing name and GetConfiguration operation
+    // do not establish caller IAM authorization. Preserve the source operations
+    // as unresolved until profile/runtime authorization is supported; never
+    // infer either legacy AppConfig grants or permissionless success.
+    // https://docs.aws.amazon.com/systems-manager/latest/userguide/cloud-extensions-ext-appconfig.html
+    if matches!(
+        package,
+        "github.com/aws/aws-sdk-go-v2/service/appconfigcloudextension"
+            | "@aws-sdk/client-appconfigcloudextension"
+    ) {
+        return None;
+    }
     catalog_api_method(service, name).or_else(|| {
         // A signing name can be shared by different clients (for example
         // OpenSearch and Elasticsearch both sign with "es"). The SDK package
@@ -572,6 +585,10 @@ fn catalog_sdk_api_method(package: &str, service: &str, name: &str) -> Option<Ap
         catalog_api_method(client, name)
     })
 }
+
+#[cfg(test)]
+#[path = "provider_identity_tests.rs"]
+mod identity_tests;
 
 fn sdk_service_identifier(service: &str) -> String {
     service
