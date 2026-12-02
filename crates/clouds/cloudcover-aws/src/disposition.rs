@@ -54,13 +54,35 @@ pub(crate) fn lookup(method: &ApiMethod) -> Option<&'static OperationDisposition
         .find(|d| d.service == method.service() && d.operation == method.name())
 }
 
-// The pinned action-only Payments document synthesizes same-name operations,
-// but does not establish their complete authorization. New SDK mappings must not
+// The pinned action-only Payments and Assurance documents synthesize same-name operations,
+// but do not establish their complete authorization. New SDK mappings must not
 // turn that incomplete evidence into a usable policy. Keep these exact operations
 // blocked until a separately reviewed source change establishes the full mapping;
 // neither a future catalog change nor conditional opt-in acknowledges that review.
 const BILLING_REVIEW_MESSAGE: &str = "Incomplete operation authorization: the historical action-only SAR does not establish the full requirements for this Payments operation. AWS's operation table also lists aws-portal:ViewPaymentMethods. Policy generation is blocked for the entire request in both conditional modes. Review the operation-level mapping and billing authorization before supplying a separately reviewed policy; no additional billing permission is automatically granted.";
+const ASSURANCE_ROLE_REVIEW_MESSAGE: &str = "Incomplete operation authorization: the historical action-only Assurance SAR omits the operation-level iam:PassRole link. The primary operation record includes iam:PassedToService=assurance.amazonaws.com. Review request applicability and concrete requested role scope before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no PassRole grant, role ARN template or policy condition is inferred.";
 const INCOMPLETE_OPERATION_AUTHORIZATION: &[OperationDisposition] = &[
+    OperationDisposition {
+        service: "assurance",
+        operation: "AcceptInvitation",
+        kind: "manual_review",
+        message: ASSURANCE_ROLE_REVIEW_MESSAGE,
+        source: "https://servicereference.us-east-1.amazonaws.com/v1/assurance/assurance.json",
+    },
+    OperationDisposition {
+        service: "assurance",
+        operation: "CreateEnvironment",
+        kind: "manual_review",
+        message: "Incomplete operation authorization: the historical action-only Assurance SAR omits the operation-level iam:PassRole and assurance:TagResource links. The primary operation record includes iam:PassedToService=assurance.amazonaws.com. Review concrete requested role scope and tagging applicability before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no tags, PassRole grant, role ARN template or policy condition is inferred.",
+        source: "https://servicereference.us-east-1.amazonaws.com/v1/assurance/assurance.json",
+    },
+    OperationDisposition {
+        service: "assurance",
+        operation: "UpdateEnvironment",
+        kind: "manual_review",
+        message: ASSURANCE_ROLE_REVIEW_MESSAGE,
+        source: "https://servicereference.us-east-1.amazonaws.com/v1/assurance/assurance.json",
+    },
     OperationDisposition {
         service: "payments",
         operation: "GetPaymentInstrument",
