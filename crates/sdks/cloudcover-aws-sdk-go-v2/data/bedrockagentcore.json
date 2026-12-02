@@ -2352,6 +2352,114 @@
           ]
         ]
       ]
+    },
+    {
+      "module_version": "1.60.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.61.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.61.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.61.2",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.62.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockagentcore",
+          "Client",
+          "AuthorizePaymentIntent",
+          [
+            [
+              "bedrock-agentcore",
+              "AuthorizePaymentIntent"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockagentcore",
+          "Client",
+          "CancelPaymentIntent",
+          [
+            [
+              "bedrock-agentcore",
+              "CancelPaymentIntent"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockagentcore",
+          "Client",
+          "CapturePaymentIntent",
+          [
+            [
+              "bedrock-agentcore",
+              "CapturePaymentIntent"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockagentcore",
+          "Client",
+          "CreateBuyerApprovalUrl",
+          [
+            [
+              "bedrock-agentcore",
+              "CreateBuyerApprovalUrl"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockagentcore",
+          "Client",
+          "CreatePaymentIntent",
+          [
+            [
+              "bedrock-agentcore",
+              "CreatePaymentIntent"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockagentcore",
+          "Client",
+          "GetPaymentIntent",
+          [
+            [
+              "bedrock-agentcore",
+              "GetPaymentIntent"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockagentcore",
+          "Client",
+          "InitiatePaymentIntent",
+          [
+            [
+              "bedrock-agentcore",
+              "InitiatePaymentIntent"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.62.1",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

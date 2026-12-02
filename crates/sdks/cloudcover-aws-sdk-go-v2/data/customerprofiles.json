@@ -4013,6 +4013,93 @@
       "module_version": "1.75.4",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.75.5",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.75.6",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.76.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "Client",
+          "BatchGetIntentForProfile",
+          [
+            [
+              "profile",
+              "BatchGetIntentForProfile"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "Client",
+          "DeleteIntentDefinition",
+          [
+            [
+              "profile",
+              "DeleteIntentDefinition"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "Client",
+          "GetIntentDefinition",
+          [
+            [
+              "profile",
+              "GetIntentDefinition"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "Client",
+          "ListIntentTypes",
+          [
+            [
+              "profile",
+              "ListIntentTypes"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "Client",
+          "PutIntentDefinition",
+          [
+            [
+              "profile",
+              "PutIntentDefinition"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "ListIntentTypesPaginator",
+          "NextPage",
+          [
+            [
+              "profile",
+              "ListIntentTypes"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.76.1",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

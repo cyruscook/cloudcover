@@ -1,0 +1,38 @@
+{
+  "module_path": "github.com/aws/aws-sdk-go-v2/service/appconfigcloudextension",
+  "releases": [
+    {
+      "module_version": "1.0.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/appconfigcloudextension",
+          "Client",
+          "GetConfiguration",
+          [
+            [
+              "appconfig",
+              "GetConfiguration"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/appconfigcloudextension",
+          "Client",
+          "GetFlag",
+          [
+            [
+              "appconfig",
+              "GetFlag"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.0.1",
+      "remove": [],
+      "upsert": []
+    }
+  ]
+}

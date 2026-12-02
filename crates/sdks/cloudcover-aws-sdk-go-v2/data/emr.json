@@ -3020,6 +3020,49 @@
       "module_version": "1.71.3",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.71.4",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.71.5",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.72.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/emr",
+          "Client",
+          "GetSystemTablesConfiguration",
+          [
+            [
+              "elasticmapreduce",
+              "GetSystemTablesConfiguration"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/emr",
+          "Client",
+          "PutSystemTablesConfiguration",
+          [
+            [
+              "elasticmapreduce",
+              "PutSystemTablesConfiguration"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.72.1",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

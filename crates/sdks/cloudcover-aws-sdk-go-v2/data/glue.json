@@ -5819,6 +5819,109 @@
       "module_version": "1.176.0",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.177.0",
+      "remove": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/glue",
+          "Client",
+          "DeleteAssetType"
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/glue",
+          "Client",
+          "PutAssetType"
+        ]
+      ],
+      "upsert": []
+    },
+    {
+      "module_version": "1.177.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.177.2",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.178.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/glue",
+          "Client",
+          "GetCatalogDiscovery",
+          [
+            [
+              "glue",
+              "GetCatalogDiscovery"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/glue",
+          "Client",
+          "GetLineageNode",
+          [
+            [
+              "glue",
+              "GetLineageNode"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/glue",
+          "Client",
+          "GetSystemTable",
+          [
+            [
+              "glue",
+              "GetSystemTable"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/glue",
+          "Client",
+          "PostLineageEvent",
+          [
+            [
+              "glue",
+              "PostLineageEvent"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/glue",
+          "Client",
+          "PutCatalogDiscovery",
+          [
+            [
+              "glue",
+              "PutCatalogDiscovery"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/glue",
+          "Client",
+          "UpdateSystemTable",
+          [
+            [
+              "glue",
+              "UpdateSystemTable"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.178.1",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

@@ -1123,6 +1123,121 @@
           ]
         ]
       ]
+    },
+    {
+      "module_version": "1.27.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3tables",
+          "Client",
+          "DisassociateTableReplication",
+          [
+            [
+              "s3tables",
+              "DisassociateTableReplication"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.27.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.27.2",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.28.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3tables",
+          "Client",
+          "DeleteStorageLensConfiguration",
+          [
+            [
+              "s3tables",
+              "DeleteStorageLensConfiguration"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3tables",
+          "Client",
+          "GetChannel",
+          [
+            [
+              "s3tables",
+              "GetChannel"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3tables",
+          "Client",
+          "GetStorageLensConfiguration",
+          [
+            [
+              "s3tables",
+              "GetStorageLensConfiguration"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3tables",
+          "Client",
+          "ListStorageLensConfigurations",
+          [
+            [
+              "s3tables",
+              "ListStorageLensConfigurations"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3tables",
+          "Client",
+          "PutRows",
+          [
+            [
+              "s3tables",
+              "PutRows"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3tables",
+          "Client",
+          "PutStorageLensConfiguration",
+          [
+            [
+              "s3tables",
+              "PutStorageLensConfiguration"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3tables",
+          "ListStorageLensConfigurationsPaginator",
+          "NextPage",
+          [
+            [
+              "s3tables",
+              "ListStorageLensConfigurations"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.28.1",
+      "remove": [],
+      "upsert": []
     }
   ]
 }
