@@ -2,6 +2,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::OsString,
     fmt::Write as _,
+    path::Path,
 };
 
 use cloudcover_aws::AwsProvider;
@@ -127,10 +128,56 @@ fn build_api_methods(path: OsString, language: Language) -> Result<Vec<ApiMethod
         Language::JavaScript | Language::TypeScript => {
             build_javascript_api_methods(&path, language)
         }
-        Language::Python => Err(CliError::Usage(format!(
-            "unsupported language: {language:?}"
-        ))),
+        Language::Python => {
+            let analysis = cloudcover::python::analyze_dir(&path).map_err(|error| {
+                CliError::Runtime(format!("failed to analyze Python code: {error}"))
+            })?;
+            if !analysis.diagnostics().is_empty() {
+                let diagnostics = analysis
+                    .diagnostics()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                return Err(CliError::Runtime(format!(
+                    "failed to analyze Python code:\n{diagnostics}"
+                )));
+            }
+            resolve_client_operations(
+                analysis
+                    .calls()
+                    .iter()
+                    .map(|call| (call.candidate(), call.path(), call.line(), call.column())),
+            )
+        }
+        Language::Ruby => {
+            let analysis = cloudcover::ruby::analyze_dir(&path).map_err(|error| {
+                CliError::Runtime(format!("failed to analyze Ruby code: {error}"))
+            })?;
+            resolve_client_operations(
+                analysis
+                    .calls()
+                    .iter()
+                    .map(|call| (call.candidate(), call.path(), call.line(), call.column())),
+            )
+        }
     }
+}
+
+fn resolve_client_operations<'a>(
+    calls: impl IntoIterator<Item = (&'a ApiMethod, &'a Path, usize, usize)>,
+) -> Result<Vec<ApiMethod>, CliError> {
+    let provider = AwsProvider::new();
+    let mut api_methods = BTreeSet::new();
+    for (candidate, path, line, column) in calls {
+        let method = provider
+            .resolve_client_operation(candidate.service(), candidate.name())
+            .map_err(|error| {
+                CliError::Runtime(format!("{}:{line}:{column}: {error}", path.display()))
+            })?;
+        api_methods.insert(method);
+    }
+    Ok(api_methods.into_iter().collect())
 }
 
 fn build_go_api_methods(path: OsString) -> Result<Vec<ApiMethod>, CliError> {

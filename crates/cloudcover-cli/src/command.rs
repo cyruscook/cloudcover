@@ -13,7 +13,7 @@ enum OutputFormat {
     Terraform,
 }
 
-pub(crate) const USAGE: &str = "Usage: cloudcover policy [--language go|terraform|javascript|typescript] [--format json|terraform] [--include-conditional] <PATH>";
+pub(crate) const USAGE: &str = "Usage: cloudcover policy [--language go|terraform|javascript|typescript|python|ruby] [--format json|terraform] [--include-conditional] <PATH>";
 
 pub(crate) fn run_main() -> ExitCode {
     match run() {
@@ -77,6 +77,8 @@ fn run_policy(args: &[OsString]) -> Result<(), CliError> {
                 "terraform" => Language::Terraform,
                 "javascript" => Language::JavaScript,
                 "typescript" => Language::TypeScript,
+                "python" => Language::Python,
+                "ruby" => Language::Ruby,
                 _ => {
                     return Err(CliError::Usage(format!(
                         "unsupported language: {}",

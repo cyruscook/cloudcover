@@ -262,6 +262,35 @@ jobs:
       - name: Install DynamoDB analysis fixture
         run: npm ci --ignore-scripts --prefix crates/langs/cloudcover-javascript/analyzer/fixtures/dynamodb
 
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install Ruby
+        uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: '3.3'
+
+      - name: Test Python and Ruby source analysis
+        run: |
+          python3 -B -m unittest discover -s crates/cloudcover/src/python/analyzer -p 'test_*.py'
+          ruby crates/cloudcover/tests/ruby/analyzer_test.rb
+
+      - name: Install pinned SDK models for CLI tests
+        run: |
+          python_env="$RUNNER_TEMP/cloudcover-python"
+          export GEM_HOME="$RUNNER_TEMP/cloudcover-gems"
+          export GEM_PATH="$GEM_HOME"
+          python3 -m venv "$python_env"
+          "$python_env/bin/python" -m pip install --only-binary=:all: boto3==1.38.46 botocore==1.38.46
+          gem install --no-document aws-sdk-s3:1.182.0 aws-sdk-states:1.80.0
+          {
+            echo "CLOUDCOVER_PYTHON=$python_env/bin/python"
+            echo "GEM_HOME=$GEM_HOME"
+            echo "GEM_PATH=$GEM_PATH"
+          } >> "$GITHUB_ENV"
+
       - name: Validate metadata manifests and contract fixtures
         run: |
           python3 -B -m unittest discover -s tools -p 'test_*.py'
@@ -269,3 +298,6 @@ jobs:
 
       - name: Run tests
         run: cargo test --workspace --all-features
+
+      - name: Test Python and Ruby CLI with installed SDKs
+        run: cargo test -p cloudcover-cli --test dynamic_sdks -- --ignored

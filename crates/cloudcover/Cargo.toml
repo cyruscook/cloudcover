@@ -2,9 +2,15 @@
 name = "cloudcover"
 version.workspace = true
 edition.workspace = true
-description = "Reserved package for CloudCover"
+description = "Python and Ruby AWS SDK source analyzers for CloudCover"
 license.workspace = true
 repository.workspace = true
+
+[dependencies]
+cloudcover-core = { version = "0.4.1", path = "../cloudcover-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
 
 [lints]
 workspace = true

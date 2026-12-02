@@ -7,4 +7,5 @@ pub enum Language {
     Terraform,
     JavaScript,
     TypeScript,
+    Ruby,
 }
