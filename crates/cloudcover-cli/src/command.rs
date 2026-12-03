@@ -1,6 +1,7 @@
 use std::{env, ffi::OsString, process::ExitCode};
 
 use cloudcover_core::Language;
+use cloudcover_terraform::TerraformLifecycle;
 
 use crate::{
     error::CliError,
@@ -13,7 +14,7 @@ enum OutputFormat {
     Terraform,
 }
 
-pub(crate) const USAGE: &str = "Usage: cloudcover policy [--language go|terraform|javascript|typescript|python|ruby] [--format json|terraform] [--include-conditional] <PATH>";
+pub(crate) const USAGE: &str = "Usage: cloudcover policy [--language go|terraform|javascript|typescript|python|ruby] [--format json|terraform] [--include-conditional] [--lifecycle <OPERATION[,OPERATION...]>] <PATH>\n\n--lifecycle (Terraform only): select create, read, update, or delete. Repeat the option or separate operations with commas. Defaults to all four.";
 
 pub(crate) fn run_main() -> ExitCode {
     match run() {
@@ -57,6 +58,7 @@ fn run_policy(args: &[OsString]) -> Result<(), CliError> {
     let mut format = OutputFormat::Json;
     let mut path = None;
     let mut include_conditional = false;
+    let mut lifecycle = Vec::new();
     let mut index = 0;
     while index < args.len() {
         let argument = &args[index];
@@ -106,6 +108,11 @@ fn run_policy(args: &[OsString]) -> Result<(), CliError> {
             index += 2;
             continue;
         }
+        if argument == "--lifecycle" {
+            extend_lifecycle(args.get(index + 1), &mut lifecycle)?;
+            index += 2;
+            continue;
+        }
         if argument.to_string_lossy().starts_with('-') {
             return Err(CliError::Usage(format!(
                 "unsupported option: {}",
@@ -118,10 +125,20 @@ fn run_policy(args: &[OsString]) -> Result<(), CliError> {
         index += 1;
     }
 
+    if !lifecycle.is_empty() && language != Language::Terraform {
+        return Err(CliError::Usage(
+            "--lifecycle requires --language terraform".to_owned(),
+        ));
+    }
+    let lifecycle = if lifecycle.is_empty() {
+        &TerraformLifecycle::ALL
+    } else {
+        lifecycle.as_slice()
+    };
     let path = path.ok_or_else(|| CliError::Usage("missing path".to_owned()))?;
     match format {
         OutputFormat::Json => {
-            let policy = build_policy(path, language, include_conditional)?;
+            let policy = build_policy(path, language, include_conditional, lifecycle)?;
             let stdout = serde_json::to_string_pretty(&policy).map_err(|error| {
                 CliError::Runtime(format!("failed to encode policy JSON: {error}"))
             })?;
@@ -130,8 +147,31 @@ fn run_policy(args: &[OsString]) -> Result<(), CliError> {
         OutputFormat::Terraform => {
             println!(
                 "{}",
-                build_terraform_policy(path, language, include_conditional)?
+                build_terraform_policy(path, language, include_conditional, lifecycle)?
             );
+        }
+    }
+    Ok(())
+}
+
+fn extend_lifecycle(
+    value: Option<&OsString>,
+    lifecycle: &mut Vec<TerraformLifecycle>,
+) -> Result<(), CliError> {
+    let value = value
+        .filter(|value| !value.to_string_lossy().starts_with('-'))
+        .ok_or_else(|| CliError::Usage("missing value for --lifecycle".to_owned()))?;
+    for name in value.to_string_lossy().split(',').map(str::trim) {
+        let operation = TerraformLifecycle::ALL
+            .into_iter()
+            .find(|operation| operation.as_str() == name)
+            .ok_or_else(|| {
+                CliError::Usage(format!(
+                    "unsupported Terraform lifecycle operation: {name:?}"
+                ))
+            })?;
+        if !lifecycle.contains(&operation) {
+            lifecycle.push(operation);
         }
     }
     Ok(())

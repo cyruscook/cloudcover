@@ -10,6 +10,7 @@ use cloudcover_core::{
     ApiMethod, CloudProvider, GoMethodReference, Language, MethodReference, ResolvedSdk, Sdk,
     SdkMethodMapping, TerraformMethodReference,
 };
+use cloudcover_terraform::TerraformLifecycle;
 
 use crate::error::CliError;
 
@@ -17,8 +18,9 @@ pub(crate) fn build_policy(
     path: OsString,
     language: Language,
     include_conditional: bool,
+    lifecycle: &[TerraformLifecycle],
 ) -> Result<serde_json::Value, CliError> {
-    let api_methods = build_api_methods(path, language)?;
+    let api_methods = build_api_methods(path, language, lifecycle)?;
     report_fas_coverage(&api_methods)?;
     let review = AwsProvider::new()
         .review_permissions_policy(&api_methods, include_conditional)
@@ -32,8 +34,9 @@ pub(crate) fn build_terraform_policy(
     path: OsString,
     language: Language,
     include_conditional: bool,
+    lifecycle: &[TerraformLifecycle],
 ) -> Result<String, CliError> {
-    let api_methods = build_api_methods(path, language)?;
+    let api_methods = build_api_methods(path, language, lifecycle)?;
     report_fas_coverage(&api_methods)?;
     let review = AwsProvider::new()
         .review_permissions_policy_hcl(&api_methods, include_conditional)
@@ -121,10 +124,14 @@ fn report_fas_coverage(methods: &[ApiMethod]) -> Result<(), CliError> {
     Ok(())
 }
 
-fn build_api_methods(path: OsString, language: Language) -> Result<Vec<ApiMethod>, CliError> {
+fn build_api_methods(
+    path: OsString,
+    language: Language,
+    lifecycle: &[TerraformLifecycle],
+) -> Result<Vec<ApiMethod>, CliError> {
     match language {
         Language::Go => build_go_api_methods(path),
-        Language::Terraform => build_terraform_api_methods(&path),
+        Language::Terraform => build_terraform_api_methods(&path, lifecycle),
         Language::JavaScript | Language::TypeScript => {
             build_javascript_api_methods(&path, language)
         }
@@ -208,7 +215,10 @@ fn build_go_api_methods(path: OsString) -> Result<Vec<ApiMethod>, CliError> {
     Ok(api_methods.into_iter().collect())
 }
 
-fn build_terraform_api_methods(path: &OsString) -> Result<Vec<ApiMethod>, CliError> {
+fn build_terraform_api_methods(
+    path: &OsString,
+    lifecycle: &[TerraformLifecycle],
+) -> Result<Vec<ApiMethod>, CliError> {
     let provider = AwsProvider::new();
     let analysis = cloudcover_terraform::analyze_dir(path)
         .map_err(|error| CliError::Runtime(format!("failed to analyze Terraform code: {error}")))?;
@@ -227,7 +237,7 @@ fn build_terraform_api_methods(path: &OsString) -> Result<Vec<ApiMethod>, CliErr
     }
 
     let mut api_methods = BTreeSet::new();
-    for method in analysis.methods() {
+    for method in analysis.methods_for_lifecycle(lifecycle) {
         let key = terraform_method_key(method);
         let Some(mapped_methods) = methods_by_reference.get(&key) else {
             return Err(CliError::Runtime(format!(

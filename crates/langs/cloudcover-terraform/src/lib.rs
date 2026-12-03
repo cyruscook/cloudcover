@@ -2,6 +2,29 @@ use cloudcover_core::TerraformMethodReference;
 
 pub type TerraformAnalysisError = cloudcover_go::GoAnalysisError;
 
+/// Lifecycle operations supported for managed resources and data sources.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerraformLifecycle {
+    Create,
+    Read,
+    Update,
+    Delete,
+}
+
+impl TerraformLifecycle {
+    pub const ALL: [Self; 4] = [Self::Create, Self::Read, Self::Update, Self::Delete];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Create => "create",
+            Self::Read => "read",
+            Self::Update => "update",
+            Self::Delete => "delete",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TerraformAnalysis {
     methods: Vec<TerraformMethodReference>,
@@ -12,6 +35,19 @@ impl TerraformAnalysis {
     #[must_use]
     pub fn methods(&self) -> &[TerraformMethodReference] {
         &self.methods
+    }
+
+    /// Select provider entrypoints that run during any of the requested operations.
+    /// Data sources participate in the read lifecycle.
+    pub fn methods_for_lifecycle<'a>(
+        &'a self,
+        lifecycle: &'a [TerraformLifecycle],
+    ) -> impl Iterator<Item = &'a TerraformMethodReference> {
+        self.methods.iter().filter(|method| {
+            lifecycle
+                .iter()
+                .any(|operation| operation.as_str() == method.action())
+        })
     }
 
     #[must_use]

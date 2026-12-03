@@ -143,6 +143,109 @@ fn emits_full_lifecycle_policy_for_initialized_terraform_modules() -> Result<(),
             .any(|action| action == "*" || action.ends_with(":*"))
     );
 
+    let explicit = run_policy(&[
+        "policy",
+        "--language",
+        "terraform",
+        "--lifecycle",
+        "create,read,update,delete",
+        &fixture,
+    ])?;
+    assert!(explicit.status.success());
+    assert_eq!(explicit.stdout, output.stdout);
+    assert_eq!(explicit.stderr, output.stderr);
+
+    Ok(())
+}
+
+#[test]
+fn emits_plan_permissions_in_json_and_hcl() -> Result<(), Box<dyn Error>> {
+    let fixture = terraform_fixture_dir().to_string_lossy().into_owned();
+    for format in ["json", "terraform"] {
+        let output = run_policy(&[
+            "policy",
+            "--lifecycle",
+            "read",
+            "--language",
+            "terraform",
+            "--format",
+            format,
+            &fixture,
+        ])?;
+        assert!(
+            output.status.success(),
+            "stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8(output.stdout)?;
+        for action in ["ecr:DescribeImages", "s3:GetBucketPolicy", "apigateway:GET"] {
+            assert!(
+                stdout.contains(&format!(r#""{action}""#)),
+                "missing {action}"
+            );
+        }
+        for action in [
+            "s3:CreateBucket",
+            "s3:DeleteBucket",
+            "s3:PutBucketPolicy",
+            "apigateway:POST",
+        ] {
+            assert!(
+                !stdout.contains(&format!(r#""{action}""#)),
+                "unexpected {action}"
+            );
+        }
+    }
+
+    Ok(())
+}
+
+#[test]
+fn combines_terraform_lifecycle_options() -> Result<(), Box<dyn Error>> {
+    let fixture = terraform_fixture_dir().to_string_lossy().into_owned();
+    let output = run_policy(&[
+        "policy",
+        "--language",
+        "terraform",
+        "--lifecycle",
+        "create,update",
+        "--lifecycle",
+        "delete,create",
+        &fixture,
+    ])?;
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let actions = collect_actions(&parse_stdout_json(&output)?)?;
+    for action in ["s3:CreateBucket", "s3:DeleteBucket", "s3:PutBucketPolicy"] {
+        assert!(actions.contains(&action.to_owned()), "missing {action}");
+    }
+    assert!(!actions.contains(&"ecr:DescribeImages".to_owned()));
+
+    Ok(())
+}
+
+#[test]
+fn rejects_invalid_terraform_lifecycle_options() -> Result<(), Box<dyn Error>> {
+    for operation in ["", "read,", "read,plan"] {
+        let output = run_policy(&[
+            "policy",
+            "--language",
+            "terraform",
+            "--lifecycle",
+            operation,
+            ".",
+        ])?;
+        assert_eq!(output.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("lifecycle operation"));
+        assert!(output.stdout.is_empty());
+    }
+    let output = run_policy(&["policy", "--lifecycle", "read", "."])?;
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("requires --language terraform"));
+
     Ok(())
 }
 
@@ -191,15 +294,28 @@ fn unsupported_language_is_usage_error() -> Result<(), Box<dyn Error>> {
 fn missing_lifecycle_mapping_reports_incomplete_coverage() -> Result<(), Box<dyn Error>> {
     let fixture =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/aws-terraform-missing");
+    let fixture = fixture.to_string_lossy();
+    let output = run_policy(&["policy", "--language", "terraform", &fixture])?;
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Terraform reference is not mapped"));
+    assert_eq!(output.stdout, Vec::<u8>::new());
+
     let output = run_policy(&[
         "policy",
         "--language",
         "terraform",
-        &fixture.to_string_lossy(),
+        "--lifecycle",
+        "read",
+        &fixture,
     ])?;
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("Terraform reference is not mapped"));
-    assert_eq!(output.stdout, Vec::<u8>::new());
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let actions = collect_actions(&parse_stdout_json(&output)?)?;
+    assert!(actions.contains(&"acm:DescribeCertificate".to_owned()));
+
     Ok(())
 }
 
