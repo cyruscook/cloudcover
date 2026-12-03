@@ -14,19 +14,60 @@ use cloudcover_terraform::TerraformLifecycle;
 
 use crate::error::CliError;
 
+#[derive(Default)]
+struct PolicyInput {
+    methods: Vec<ApiMethod>,
+    // True only if every selected origin of this operation proves omission.
+    gateway_template_omitted: BTreeMap<ApiMethod, bool>,
+}
+
+fn gateway_template_link(diagnostic: &cloudcover_aws::ConditionalPermission) -> bool {
+    diagnostic.service == "bedrock-agentcore"
+        && matches!(diagnostic.operation, "CreateGateway" | "UpdateGateway")
+        && diagnostic.permission == "iam:PassWorkloadIdentityTemplate"
+}
+
+impl PolicyInput {
+    fn proves_template_omission(&self, diagnostic: &cloudcover_aws::ConditionalPermission) -> bool {
+        self.gateway_template_omitted
+            .get(&ApiMethod::new(diagnostic.service, diagnostic.operation))
+            == Some(&true)
+    }
+
+    fn validate_request_evidence(
+        &self,
+        diagnostics: &[cloudcover_aws::ConditionalPermission],
+    ) -> Result<(), CliError> {
+        for diagnostic in diagnostics.iter().filter(|d| gateway_template_link(d)) {
+            if !self.proves_template_omission(diagnostic) {
+                return Err(CliError::Runtime(format!(
+                    "unsupported request evidence for {}:{}: workloadIdentityTemplateArn omission is not proven; absent, concrete and unresolved SDK arguments are not distinguished by this analyzer. No policy was emitted. {} Source: {}",
+                    diagnostic.service,
+                    diagnostic.operation,
+                    diagnostic.manual_step.unwrap_or(diagnostic.applicability),
+                    diagnostic.source
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn build_policy(
     path: OsString,
     language: Language,
     include_conditional: bool,
     lifecycle: &[TerraformLifecycle],
 ) -> Result<serde_json::Value, CliError> {
-    let api_methods = build_api_methods(path, language, lifecycle)?;
-    report_fas_coverage(&api_methods)?;
+    let input = build_policy_input(path, language, lifecycle)?;
+    let api_methods = &input.methods;
+    report_fas_coverage(api_methods)?;
     let review = AwsProvider::new()
-        .review_permissions_policy(&api_methods, include_conditional)
+        .review_permissions_policy(api_methods, include_conditional)
         .map_err(|error| CliError::Runtime(error.to_string()))?;
-    report_legacy_dispositions(&api_methods);
-    report_conditional(&review.conditional_permissions, include_conditional);
+    input.validate_request_evidence(&review.conditional_permissions)?;
+    report_legacy_dispositions(api_methods);
+    report_conditional(&review.conditional_permissions, include_conditional, &input);
     Ok(review.policy)
 }
 
@@ -36,13 +77,15 @@ pub(crate) fn build_terraform_policy(
     include_conditional: bool,
     lifecycle: &[TerraformLifecycle],
 ) -> Result<String, CliError> {
-    let api_methods = build_api_methods(path, language, lifecycle)?;
-    report_fas_coverage(&api_methods)?;
+    let input = build_policy_input(path, language, lifecycle)?;
+    let api_methods = &input.methods;
+    report_fas_coverage(api_methods)?;
     let review = AwsProvider::new()
-        .review_permissions_policy_hcl(&api_methods, include_conditional)
+        .review_permissions_policy_hcl(api_methods, include_conditional)
         .map_err(|error| CliError::Runtime(error.to_string()))?;
-    report_legacy_dispositions(&api_methods);
-    report_conditional(&review.conditional_permissions, include_conditional);
+    input.validate_request_evidence(&review.conditional_permissions)?;
+    report_legacy_dispositions(api_methods);
+    report_conditional(&review.conditional_permissions, include_conditional, &input);
     Ok(review.policy)
 }
 
@@ -65,8 +108,23 @@ fn report_legacy_dispositions(methods: &[ApiMethod]) {
     }
 }
 
-fn report_conditional(diagnostics: &[cloudcover_aws::ConditionalPermission], included: bool) {
+fn report_conditional(
+    diagnostics: &[cloudcover_aws::ConditionalPermission],
+    included: bool,
+    input: &PolicyInput,
+) {
     for diagnostic in diagnostics {
+        if gateway_template_link(diagnostic) && input.proves_template_omission(diagnostic) {
+            eprintln!(
+                "Conditional authorization: {}:{} -> {} not applicable: the exact reviewed Terraform provider entrypoint omits workloadIdentityTemplateArn; not rendered. Source: {} (reviewed {}).",
+                diagnostic.service,
+                diagnostic.operation,
+                diagnostic.permission,
+                diagnostic.source,
+                diagnostic.reviewed
+            );
+            continue;
+        }
         let disposition = if diagnostic.manual_step.is_some() {
             "manual grant required; not rendered"
         } else if included {
@@ -124,6 +182,20 @@ fn report_fas_coverage(methods: &[ApiMethod]) -> Result<(), CliError> {
     Ok(())
 }
 
+fn build_policy_input(
+    path: OsString,
+    language: Language,
+    lifecycle: &[TerraformLifecycle],
+) -> Result<PolicyInput, CliError> {
+    if language == Language::Terraform {
+        return build_terraform_policy_input(&path, lifecycle);
+    }
+    Ok(PolicyInput {
+        methods: build_api_methods(path, language, lifecycle)?,
+        ..PolicyInput::default()
+    })
+}
+
 fn build_api_methods(
     path: OsString,
     language: Language,
@@ -131,7 +203,7 @@ fn build_api_methods(
 ) -> Result<Vec<ApiMethod>, CliError> {
     match language {
         Language::Go => build_go_api_methods(path),
-        Language::Terraform => build_terraform_api_methods(&path, lifecycle),
+        Language::Terraform => Ok(build_terraform_policy_input(&path, lifecycle)?.methods),
         Language::JavaScript | Language::TypeScript => {
             build_javascript_api_methods(&path, language)
         }
@@ -215,10 +287,28 @@ fn build_go_api_methods(path: OsString) -> Result<Vec<ApiMethod>, CliError> {
     Ok(api_methods.into_iter().collect())
 }
 
-fn build_terraform_api_methods(
+fn terraform_omits_gateway_template(
+    version: &str,
+    method: &TerraformMethodReference,
+    api: &ApiMethod,
+) -> bool {
+    // Exact reviewed schema and request construction, not a version range.
+    // Each has computed workload_identity_details only; Create/Update expand
+    // a model without WorkloadIdentityTemplateArn. See docs/gateway-template-review.md.
+    matches!(version, "6.54.0" | "6.64.0" | "6.74.0")
+        && method.kind() == "resource"
+        && method.type_name() == "aws_bedrockagentcore_gateway"
+        && api.service() == "bedrock-agentcore"
+        && matches!(
+            (method.action(), api.name()),
+            ("create", "CreateGateway") | ("update", "UpdateGateway")
+        )
+}
+
+fn build_terraform_policy_input(
     path: &OsString,
     lifecycle: &[TerraformLifecycle],
-) -> Result<Vec<ApiMethod>, CliError> {
+) -> Result<PolicyInput, CliError> {
     let provider = AwsProvider::new();
     let analysis = cloudcover_terraform::analyze_dir(path)
         .map_err(|error| CliError::Runtime(format!("failed to analyze Terraform code: {error}")))?;
@@ -237,6 +327,7 @@ fn build_terraform_api_methods(
     }
 
     let mut api_methods = BTreeSet::new();
+    let mut gateway_template_omitted = BTreeMap::new();
     for method in analysis.methods_for_lifecycle(lifecycle) {
         let key = terraform_method_key(method);
         let Some(mapped_methods) = methods_by_reference.get(&key) else {
@@ -247,9 +338,20 @@ fn build_terraform_api_methods(
                 method.action()
             )));
         };
-        api_methods.extend(complete_api_methods(mapped_methods)?.iter().cloned());
+        for api in complete_api_methods(mapped_methods)? {
+            let omitted =
+                terraform_omits_gateway_template(analysis.provider_version(), method, api);
+            gateway_template_omitted
+                .entry(api.clone())
+                .and_modify(|all: &mut bool| *all &= omitted)
+                .or_insert(omitted);
+            api_methods.insert(api.clone());
+        }
     }
-    Ok(api_methods.into_iter().collect())
+    Ok(PolicyInput {
+        methods: api_methods.into_iter().collect(),
+        gateway_template_omitted,
+    })
 }
 
 fn go_method_key(method: &GoMethodReference) -> (String, Option<String>, String) {
@@ -329,6 +431,60 @@ fn complete_api_methods(mapping: &SdkMethodMapping) -> Result<&[ApiMethod], CliE
 #[cfg(test)]
 mod coverage_tests {
     use super::*;
+
+    #[test]
+    fn template_omission_is_exact_and_unknown_origins_cannot_be_hidden() {
+        let create = ApiMethod::new("bedrock-agentcore", "CreateGateway");
+        let reference =
+            TerraformMethodReference::new("resource", "aws_bedrockagentcore_gateway", "create");
+        for version in ["6.54.0", "6.64.0", "6.74.0"] {
+            assert!(terraform_omits_gateway_template(
+                version, &reference, &create
+            ));
+        }
+        for version in ["6.54.1", "6.64.1", "6.75.0", "", "v6.74.0"] {
+            assert!(!terraform_omits_gateway_template(
+                version, &reference, &create
+            ));
+        }
+        for (kind, type_name, action) in [
+            ("data", "aws_bedrockagentcore_gateway", "create"),
+            ("resource", "other", "create"),
+            ("resource", "aws_bedrockagentcore_gateway", "update"),
+            ("resource", "aws_bedrockagentcore_gateway", "read"),
+        ] {
+            assert!(!terraform_omits_gateway_template(
+                "6.74.0",
+                &TerraformMethodReference::new(kind, type_name, action),
+                &create
+            ));
+        }
+        let diagnostic = cloudcover_aws::ConditionalPermission {
+            service: "bedrock-agentcore",
+            operation: "CreateGateway",
+            permission: "iam:PassWorkloadIdentityTemplate",
+            applicability: "test",
+            source: "test",
+            reviewed: "test",
+            passed_to_service: Some("bedrock-agentcore.amazonaws.com"),
+            manual_step: Some("manual only"),
+        };
+        let mut input = PolicyInput::default();
+        assert!(
+            input
+                .validate_request_evidence(std::slice::from_ref(&diagnostic))
+                .is_err()
+        );
+        input.gateway_template_omitted.insert(create.clone(), true);
+        assert!(
+            input
+                .validate_request_evidence(std::slice::from_ref(&diagnostic))
+                .is_ok()
+        );
+        input.gateway_template_omitted.insert(create, false);
+        assert!(input.validate_request_evidence(&[diagnostic]).is_err());
+        assert!(input.validate_request_evidence(&[]).is_ok());
+    }
 
     #[test]
     fn removed_legacy_operation_reports_disposition_without_partial_success()

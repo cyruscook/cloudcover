@@ -96,6 +96,53 @@ impl Drop for Project {
 }
 
 #[test]
+fn gateway_template_unknown_request_evidence_rejects_the_whole_policy() -> Result<(), Box<dyn Error>>
+{
+    let template = cloudcover_aws::AwsProvider::new()
+        .iam_permissions(&cloudcover_core::ApiMethod::new(
+            "bedrock-agentcore",
+            "CreateGateway",
+        ))?
+        .contains(&"iam:PassWorkloadIdentityTemplate");
+    for language in ["python", "ruby"] {
+        for mixed in [false, true] {
+            // Controlled operation-only analyzer evidence cannot prove omission.
+            // Actual argument shapes are separately exercised with installed SDKs.
+            let project =
+                Project::new(language, "BedrockAgentCoreControl", "CreateGateway", mixed)?;
+            for format in ["json", "terraform"] {
+                for conditional in [false, true] {
+                    let output = project.policy(language, format, conditional)?;
+                    let stderr = String::from_utf8(output.stderr)?;
+                    if template {
+                        assert_eq!(output.status.code(), Some(1), "{stderr}");
+                        assert!(
+                            output.stdout.is_empty(),
+                            "partial {language}/{format} policy"
+                        );
+                        assert!(
+                            stderr.contains("unsupported request evidence")
+                                && stderr.contains("omission is not proven"),
+                            "{stderr}"
+                        );
+                        assert!(stderr.contains(
+                            "StringEquals iam:PassedToService = bedrock-agentcore.amazonaws.com"
+                        ));
+                    } else {
+                        assert!(output.status.success(), "{stderr}");
+                        assert!(
+                            !String::from_utf8(output.stdout)?
+                                .contains("iam:PassWorkloadIdentityTemplate")
+                        );
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn local_extension_models_cannot_emit_legacy_or_partial_policies() -> Result<(), Box<dyn Error>> {
     for language in ["python", "ruby"] {
         for operation in ["GetConfiguration", "GetFlag"] {
