@@ -28,7 +28,15 @@ impl AwsProvider {
         sdk_service_id: &str,
         operation: &str,
     ) -> Result<ApiMethod, AwsError> {
-        catalog_api_method(sdk_service_id, operation).ok_or_else(|| AwsError::UnknownApiMethod {
+        // The local extension has its own runtime/profile authorization model.
+        // Even a published SAR SDK alias does not make it the legacy AppConfig
+        // client. Preserve the same refusal as the Go/JS package identity guard.
+        let method = if sdk_service_identifier(sdk_service_id) == "appconfigcloudextension" {
+            None
+        } else {
+            catalog_api_method(sdk_service_id, operation)
+        };
+        method.ok_or_else(|| AwsError::UnknownApiMethod {
             service: sdk_service_id.to_owned(),
             name: operation.to_owned(),
         })
