@@ -33,11 +33,26 @@ CloudCover analyzes the root module and every reachable child module recorded in
 the initialized Terraform module manifest, including remote modules. The command
 writes an AWS IAM policy as JSON to standard output by default.
 
-Use `--format terraform` to write a Terraform `aws_iam_policy_document` data
-source in HCL:
+The default policy covers create, read, update, and delete. For a plan, use
+`--lifecycle read` to export the AWS provider permissions for managed-resource
+refresh and data-source reads.
 
 ```sh
-cloudcover policy --format terraform --language go ./path/to/project
+cloudcover policy --language terraform --lifecycle read ./path/to/root-module
+```
+
+Combine operations with commas, such as `--lifecycle create,read,update`, or
+repeat `--lifecycle`. Each operation includes the AWS calls made by its
+provider handler, including shared helper calls. Data sources contribute only
+when `read` is selected. The selection covers provider operations for the
+configuration. Terraform backend access and state locking need separate
+permissions.
+
+Use `--format terraform` to write a Terraform `aws_iam_policy_document` data
+source in HCL. The same lifecycle selection applies.
+
+```sh
+cloudcover policy --language terraform --lifecycle read --format terraform ./path/to/root-module
 ```
 
 ## Usage: Go
