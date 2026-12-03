@@ -240,7 +240,7 @@ fn rejects_invalid_terraform_lifecycle_options() -> Result<(), Box<dyn Error>> {
         ])?;
         assert_eq!(output.status.code(), Some(2));
         assert!(String::from_utf8_lossy(&output.stderr).contains("lifecycle operation"));
-        assert!(output.stdout.is_empty());
+        assert_eq!(output.stdout, Vec::<u8>::new());
     }
     let output = run_policy(&["policy", "--lifecycle", "read", "."])?;
     assert_eq!(output.status.code(), Some(2));
