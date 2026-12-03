@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-v0.5.0...cloudcover-aws-v0.5.1) - 2026-12-03
+
+### Other
+
+- Preserve installed Cloud Extension identity before SAR aliases ([#110](https://github.com/cyruscook/cloudcover/pull/110))
+
 ## [0.5.0](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-v0.4.1...cloudcover-aws-v0.5.0) - 2026-12-02
 
 ### Added
