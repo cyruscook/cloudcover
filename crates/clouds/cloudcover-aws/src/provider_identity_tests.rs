@@ -7,11 +7,34 @@ fn installed_client_models_keep_their_service_identity() -> Result<(), AwsError>
         provider.resolve_client_operation("SFN", "StartExecution")?,
         ApiMethod::new("states", "StartExecution")
     );
-    assert!(
-        provider
-            .resolve_client_operation("AppConfigCloudExtension", "GetConfiguration")
-            .is_err()
-    );
+    for service in ["AppConfigCloudExtension", "appconfigcloudextension"] {
+        for operation in ["GetConfiguration", "GetFlag"] {
+            assert!(matches!(
+                provider.resolve_client_operation(service, operation),
+                Err(AwsError::UnknownApiMethod { .. })
+            ));
+        }
+    }
+    // A refreshed SAR may publish this alias; it remains independent evidence,
+    // and cannot authorize treating a local extension as the legacy client.
+    if generated::SDK_METHOD_MAPPINGS.iter().any(|row| {
+        sdk_service_identifier(row.sdk_name) == "appconfigcloudextension"
+            && row.api_name == "GetConfiguration"
+    }) {
+        assert_eq!(
+            catalog_api_method("AppConfigCloudExtension", "GetConfiguration"),
+            Some(ApiMethod::new("appconfig", "GetConfiguration"))
+        );
+    }
+    for (service, operation, canonical) in [
+        ("AppConfig", "GetConfiguration", "appconfig"),
+        ("AppConfigData", "GetLatestConfiguration", "appconfig"),
+    ] {
+        assert_eq!(
+            provider.resolve_client_operation(service, operation)?,
+            ApiMethod::new(canonical, operation)
+        );
+    }
     assert!(
         provider
             .resolve_client_operation("S3", "CreateUser")
