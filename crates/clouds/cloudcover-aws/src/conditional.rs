@@ -49,6 +49,16 @@ pub(crate) fn classify(method: &ApiMethod, action: &AwsAction) -> Option<Conditi
             "https://docs.aws.amazon.com/service-authorization/latest/reference/list_appstream.html",
             Some("appstream.amazonaws.com"),
         ),
+        (
+            "bedrock-agentcore",
+            "CreateGateway" | "UpdateGateway",
+            "iam",
+            "PassWorkloadIdentityTemplate",
+        ) => (
+            "Required only when creating with, or changing an opted-in gateway's, workload identity template. Automatic AgentCore identity does not require this grant. SDK request arguments are not retained by CloudCover; unknown input is not proof of omission.",
+            "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-prerequisites-permissions.html",
+            Some("bedrock-agentcore.amazonaws.com"),
+        ),
         ("dynamodb", "Scan", "dynamodb", "ReadDataForReplication") => (
             "Replication-specific authorization for multi-account global tables, not ordinary Scan; review the replication service principal and table resource policy.",
             "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/globaltables_MA_security.html",
@@ -74,6 +84,7 @@ pub(crate) fn classify(method: &ApiMethod, action: &AwsAction) -> Option<Conditi
     Some(ConditionalPermission {
         service: match method.service() {
             "appstream" => "appstream",
+            "bedrock-agentcore" => "bedrock-agentcore",
             "dynamodb" => "dynamodb",
             "lambda" => "lambda",
             "secretsmanager" => "secretsmanager",
@@ -84,8 +95,20 @@ pub(crate) fn classify(method: &ApiMethod, action: &AwsAction) -> Option<Conditi
         permission: action.permission,
         applicability,
         source,
-        reviewed: "2026-11-20",
+        reviewed: if method.service() == "bedrock-agentcore" {
+            "2026-12-03"
+        } else {
+            "2026-11-20"
+        },
         passed_to_service,
-        manual_step: passed_to_service.map(|_| "Add iam:PassRole manually only for the concrete, validated requested role ARN, with StringEquals iam:PassedToService = appstream.amazonaws.com. CloudCover does not infer the role ARN and never renders this grant."),
+        manual_step: match passed_to_service {
+            Some("bedrock-agentcore.amazonaws.com") => Some(
+                "Workload identity template requests are unsupported by CloudCover policy generation. Review the request separately and add iam:PassWorkloadIdentityTemplate manually only for its concrete, validated template ARN with StringEquals iam:PassedToService = bedrock-agentcore.amazonaws.com. CloudCover never infers or renders this grant, including with --include-conditional.",
+            ),
+            Some(_) => Some(
+                "Add iam:PassRole manually only for the concrete, validated requested role ARN, with StringEquals iam:PassedToService = appstream.amazonaws.com. CloudCover does not infer the role ARN and never renders this grant.",
+            ),
+            None => None,
+        },
     })
 }

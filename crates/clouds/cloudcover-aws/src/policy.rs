@@ -647,6 +647,88 @@ mod tests {
     }
 
     #[test]
+    fn gateway_template_is_manual_only_even_with_missing_or_global_metadata()
+    -> Result<(), Box<dyn std::error::Error>> {
+        static BASE: AwsAction = AwsAction {
+            service: "bedrock-agentcore",
+            name: "CreateGateway",
+            permission: "bedrock-agentcore:CreateGateway",
+            resource_types: &[],
+            resource_templates: &[],
+            has_complete_resource_templates: true,
+        };
+        for (types, templates, complete) in [
+            (
+                &["workload-identity-template"][..],
+                &["arn:aws:iam::123456789012:workload-identity-template/example"][..],
+                true,
+            ),
+            (&["workload-identity-template"][..], &[][..], false),
+            (&[][..], &[][..], true),
+            (&["workload-identity-template"][..], &["*"][..], true),
+        ] {
+            let action = AwsAction {
+                service: "iam",
+                name: "PassWorkloadIdentityTemplate",
+                permission: "iam:PassWorkloadIdentityTemplate",
+                resource_types: types,
+                resource_templates: templates,
+                has_complete_resource_templates: complete,
+            };
+            let action = Box::leak(Box::new(action));
+            for name in ["CreateGateway", "UpdateGateway"] {
+                let method = ApiMethod::new("bedrock-agentcore", name);
+                let diagnostic =
+                    conditional::classify(&method, action).ok_or("missing template diagnostic")?;
+                assert_eq!(
+                    diagnostic.passed_to_service,
+                    Some("bedrock-agentcore.amazonaws.com")
+                );
+                assert!(diagnostic.manual_step.is_some_and(|s| {
+                    s.contains("concrete, validated template ARN")
+                        && s.contains(
+                            "StringEquals iam:PassedToService = bedrock-agentcore.amazonaws.com",
+                        )
+                }));
+                assert!(ensure_ordinary_authorization(&method, &[action]).is_err());
+                for other in [
+                    ApiMethod::new("iam", "PassWorkloadIdentityTemplate"),
+                    ApiMethod::new("other", name),
+                    ApiMethod::new("bedrock-agentcore", "GetGateway"),
+                ] {
+                    assert!(conditional::classify(&other, action).is_none());
+                }
+            }
+            for include in [false, true] {
+                // Inject only the newly added link; exercise the real renderer.
+                // UpdateGateway's independent disposition is not bypassed here.
+                let (statements, diagnostics) = build_policy_statements_with(
+                    &[ApiMethod::new("bedrock-agentcore", "CreateGateway")],
+                    include,
+                    |_| Ok(vec![&BASE, action]),
+                )?;
+                assert_eq!(diagnostics.len(), 1);
+                let json = render_json(statements);
+                assert!(json.to_string().contains("bedrock-agentcore:CreateGateway"));
+                assert!(
+                    !json
+                        .to_string()
+                        .contains("iam:PassWorkloadIdentityTemplate")
+                );
+                let (statements, _) = build_policy_statements_with(
+                    &[ApiMethod::new("bedrock-agentcore", "CreateGateway")],
+                    include,
+                    |_| Ok(vec![&BASE, action]),
+                )?;
+                let hcl = render_hcl(statements)?;
+                assert!(hcl::from_str::<hcl::Body>(&hcl).is_ok());
+                assert!(!hcl.contains("iam:PassWorkloadIdentityTemplate"));
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn incomplete_passrole_metadata_is_diagnostic_only_in_both_renderers() -> Result<(), AwsError> {
         static BASE: AwsAction = AwsAction {
             service: "appstream",

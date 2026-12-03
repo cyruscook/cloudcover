@@ -34,6 +34,7 @@ Only these exact operation/action pairs are classified:
 | --- | --- | --- |
 | AppStream CreateFleet, CreateImageBuilder, CreateStack, CreateUpdatedImage | appstream:TagResource | Request supplies tags |
 | AppStream CreateFleet, UpdateFleet, CreateImageBuilder | iam:PassRole | Request passes a role to AppStream |
+| Bedrock AgentCore CreateGateway, UpdateGateway | iam:PassWorkloadIdentityTemplate | Request supplies or changes an opted-in workload identity template; always manual-only |
 | DynamoDB Scan | dynamodb:ReadDataForReplication | Multi-account replication; review service principal and table resource policy |
 | Lambda CreateFunction, UpdateFunctionConfiguration | lambda:AssociateRuntimeAlias, lambda:AssociateRuntimeVersion | Customer-managed runtime alias or version; review which applies |
 | Secrets Manager CreateSecret | secretsmanager:PutResourcePolicy | Cross-account replica creation |
@@ -42,6 +43,11 @@ Other existing request-dependent links keep their previous behavior. Independent
 TagResource and PutResourcePolicy operations still grant their own actions. FAS
 traversal, conditions and resource scopes are unchanged. Classification cannot
 turn an operation with no ordinary direct authorization into a successful policy.
+
+Gateway template grants are also always manual-only. The CLI rejects unknown SDK
+request evidence when this link is present; exact reviewed Terraform entrypoints
+can prove omission. This does not remove the independent UpdateGateway hold.
+See [the request evidence boundary and provider source records](gateway-template-review.md).
 
 Library callers use `review_permissions_policy` or `review_permissions_policy_hcl`
 with an explicit inclusion boolean for eligible conditional grants; manual-only

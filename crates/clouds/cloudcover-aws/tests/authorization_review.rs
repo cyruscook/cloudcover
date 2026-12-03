@@ -13,6 +13,55 @@ fn actions(policy: &serde_json::Value) -> Result<BTreeSet<String>, Box<dyn Error
 }
 
 #[test]
+fn gateway_template_evidence_is_manual_only_and_bare_apis_stay_strict() -> Result<(), Box<dyn Error>>
+{
+    let provider = AwsProvider::new();
+    let method = ApiMethod::new("bedrock-agentcore", "CreateGateway");
+    let linked = provider
+        .iam_permissions(&method)?
+        .contains(&"iam:PassWorkloadIdentityTemplate");
+    for mixed in [false, true] {
+        let mut methods = vec![method.clone()];
+        if mixed {
+            methods.push(ApiMethod::new("s3", "GetObject"));
+        }
+        for include in [false, true] {
+            let json = provider.review_permissions_policy(&methods, include)?;
+            let hcl = provider.review_permissions_policy_hcl(&methods, include)?;
+            assert!(!actions(&json.policy)?.contains("iam:PassWorkloadIdentityTemplate"));
+            assert!(!hcl.policy.contains("iam:PassWorkloadIdentityTemplate"));
+            assert_eq!(json.conditional_permissions, hcl.conditional_permissions);
+            let diagnostics: Vec<_> = json
+                .conditional_permissions
+                .iter()
+                .filter(|d| d.permission == "iam:PassWorkloadIdentityTemplate")
+                .collect();
+            assert_eq!(diagnostics.len(), usize::from(linked));
+            if let Some(diagnostic) = diagnostics.first() {
+                assert!(diagnostic.manual_step.is_some());
+                assert_eq!(
+                    diagnostic.passed_to_service,
+                    Some("bedrock-agentcore.amazonaws.com")
+                );
+            }
+        }
+        for error in [
+            provider.permissions_policy(&methods).map(|_| ()).err(),
+            provider.permissions_policy_hcl(&methods).map(|_| ()).err(),
+        ] {
+            if linked {
+                assert!(
+                    matches!(error, Some(AwsError::ConditionalAuthorization { permission, .. }) if permission == "iam:PassWorkloadIdentityTemplate")
+                );
+            } else {
+                assert!(error.is_none());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn appstream_defaults_keep_base_and_role_grants_remain_manual() -> Result<(), Box<dyn Error>> {
     let provider = AwsProvider::new();
     for name in [
