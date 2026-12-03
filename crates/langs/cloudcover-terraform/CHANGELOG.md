@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/cyruscook/cloudcover/compare/cloudcover-terraform-v0.5.0...cloudcover-terraform-v0.5.1) - 2026-12-03
+
+### Added
+
+- *(terraform)* select lifecycle operations for permission exports ([#112](https://github.com/cyruscook/cloudcover/pull/112))
+
 ## [0.3.6](https://github.com/cyruscook/cloudcover/compare/cloudcover-terraform-v0.3.5...cloudcover-terraform-v0.3.6) - 2026-11-19
 
 ### Other

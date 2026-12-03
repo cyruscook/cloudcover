@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-go-v2-v0.5.0...cloudcover-aws-sdk-go-v2-v0.5.1) - 2026-12-03
+
+### Other
+
+- Update AWS SDK Go v2 mapping data ([#108](https://github.com/cyruscook/cloudcover/pull/108))
+
 ## [0.4.1](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-go-v2-v0.4.0...cloudcover-aws-sdk-go-v2-v0.4.1) - 2026-12-02
 
 ### Other
