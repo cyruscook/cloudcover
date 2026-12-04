@@ -72,6 +72,7 @@ impl Project {
                         "GetEnvironment",
                         "ListEnvironments",
                         "GetResourceActivitiesQueryResults",
+                        "StartResourceActivitiesQuery",
                     ][..],
                 ),
                 ("s3", "3.1137.0", "S3Client", &["GetObject"][..]),
@@ -165,6 +166,85 @@ fn sdk_available(language: &str) -> Result<bool, Box<dyn Error>> {
 }
 
 #[test]
+fn assurance_request_inputs_never_bypass_manual_review() -> Result<(), Box<dyn Error>> {
+    for operation in ["AcceptInvitation", "CreateEnvironment", "UpdateEnvironment"] {
+        let base = if operation == "CreateEnvironment" {
+            "environmentName:'example'"
+        } else {
+            "environmentArn:'arn:aws:assurance:us-east-1:111122223333:environment/example'"
+        };
+        // The official AcceptInvitation model has no role input. For the two
+        // environment operations, distinguish source shapes without pretending
+        // that operation-only analysis proves request-specific authorization.
+        let additions = if operation == "AcceptInvitation" {
+            vec![String::new()]
+        } else {
+            let identity = "instanceArn:'arn:aws:sso:::instance/ssoins-example',identityCenterRole:'arn:aws:iam::111122223333:role/example'";
+            vec![
+                String::new(),
+                ",operatorRole:'arn:aws:iam::111122223333:role/example'".to_owned(),
+                ",operatorRole:roleArn".to_owned(),
+                if operation == "CreateEnvironment" {
+                    format!(",identityStore:{{{identity}}}")
+                } else {
+                    format!(",identityStore:{{config:{{{identity}}}}}")
+                },
+                ",identityStore:store".to_owned(),
+            ]
+        };
+        let mut inputs: Vec<_> = additions
+            .iter()
+            .map(|extra| format!("{{{base}{extra}}}"))
+            .collect();
+        inputs.push("request".to_owned());
+        if operation == "CreateEnvironment" {
+            inputs.extend([
+                format!("{{{base},tags:[]}}"),
+                format!("{{{base},tags:[{{key:'purpose',value:'example'}}]}}"),
+                format!("{{{base},tags:tags}}"),
+            ]);
+        }
+        for input in inputs {
+            for mixed in [false, true] {
+                let project = Project::new("typescript", true, operation, mixed)?;
+                let other = if mixed {
+                    "other.send(new GetObjectCommand({Bucket:'example',Key:'example'}));"
+                } else {
+                    ""
+                };
+                project.write("main.js", &format!("import {{AssuranceClient,{operation}Command}} from '@aws-sdk/client-assurance';\nimport {{S3Client,GetObjectCommand}} from '@aws-sdk/client-s3';\nexport function run(roleArn,store,tags,request){{const client=new AssuranceClient({{}});const other=new S3Client({{}});client.send(new {operation}Command({input}));{other}}}\n"))?;
+                for format in ["json", "terraform"] {
+                    for include in [false, true] {
+                        let out = project.policy("typescript", format, include)?;
+                        let stderr = String::from_utf8(out.stderr)?;
+                        assert_eq!(out.status.code(), Some(1), "{operation}/{input}: {stderr}");
+                        assert_eq!(
+                            out.stdout,
+                            Vec::<u8>::new(),
+                            "partial {operation}/{input}/{format} policy"
+                        );
+                        assert!(
+                            stderr.contains("entire request")
+                                && stderr.contains("both conditional modes"),
+                            "{stderr}"
+                        );
+                        assert!(
+                            stderr.contains(if operation == "AcceptInvitation" {
+                                "evidence conflict"
+                            } else {
+                                "explicit, omitted and unresolved"
+                            }),
+                            "{stderr}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn held_and_unknown_assurance_calls_never_emit_partial_cli_policies() -> Result<(), Box<dyn Error>>
 {
     for language in ["go", "javascript", "typescript"] {
@@ -174,6 +254,7 @@ fn held_and_unknown_assurance_calls_never_emit_partial_cli_policies() -> Result<
             "CreateEnvironment",
             "UpdateEnvironment",
             "GetResourceActivitiesQueryResults",
+            "StartResourceActivitiesQuery",
         ] {
             for mixed in [false, true] {
                 let project = Project::new(language, true, operation, mixed)?;
@@ -187,10 +268,26 @@ fn held_and_unknown_assurance_calls_never_emit_partial_cli_policies() -> Result<
                             Vec::<u8>::new(),
                             "partial {language}/{format} policy escaped"
                         );
-                        if available && operation != "GetResourceActivitiesQueryResults" {
+                        let held = AwsProvider::new()
+                            .authorization_disposition(&cloudcover_core::ApiMethod::new(
+                                "assurance",
+                                operation,
+                            ))
+                            .is_some_and(cloudcover_aws::OperationDisposition::blocks_policy);
+                        if available && held {
                             assert!(
                                 stderr.contains("entire request")
-                                    && stderr.contains("assurance.amazonaws.com"),
+                                    && stderr.contains(
+                                        if matches!(
+                                            operation,
+                                            "GetResourceActivitiesQueryResults"
+                                                | "StartResourceActivitiesQuery"
+                                        ) {
+                                            "Newly mapped, previously unresolved"
+                                        } else {
+                                            "assurance.amazonaws.com"
+                                        }
+                                    ),
                                 "{stderr}"
                             );
                         } else if available {
