@@ -853,6 +853,40 @@ fn rejects_unknown_api_method() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn explicit_restore_api_templates_keep_their_independent_contract() -> Result<(), Box<dyn Error>> {
+    // These APIs receive explicit operation lists, not Terraform source. This
+    // verifies compatibility, not request applicability or a reviewed IAM grant.
+    let provider = AwsProvider::new();
+    for methods in [
+        vec![ApiMethod::new("timestream-influxdb", "RestoreFromDbBackup")],
+        vec![
+            ApiMethod::new("s3", "GetObject"),
+            ApiMethod::new("timestream-influxdb", "RestoreFromDbBackup"),
+        ],
+    ] {
+        for conditional in [false, true] {
+            let json = provider.review_permissions_policy(&methods, conditional)?;
+            assert_eq!(json.policy, provider.permissions_policy(&methods)?);
+            let statements = json.policy["Statement"].as_array().ok_or("no statements")?;
+            assert!(
+                statements
+                    .iter()
+                    .any(|statement| statement["Action"]
+                        .as_array()
+                        .is_some_and(|actions| actions.iter().any(|action| action.as_str()
+                            == Some("timestream-influxdb:RestoreFromDbBackup"))))
+            );
+            let hcl = provider.review_permissions_policy_hcl(&methods, conditional)?;
+            assert_eq!(hcl.policy, provider.permissions_policy_hcl(&methods)?);
+            let body: hcl::Body = hcl::from_str(&hcl.policy)?;
+            let again: hcl::Body = hcl::from_str(&hcl::format::to_string(&body)?)?;
+            assert_eq!(body, again);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn terraform_reviewed_user_lists_reach_both_policy_renderers_without_unrelated_tags()
 -> Result<(), Box<dyn Error>> {
     let provider = AwsProvider::new();

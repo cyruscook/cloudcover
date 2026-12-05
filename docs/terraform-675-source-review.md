@@ -51,6 +51,47 @@ The nine corrections versus #115 are three already-corrected v6.74 list rows,
 two newly untagged list rows and four managed-resource rows. Other proposed API
 sets are retained. Historical generated releases are not rewritten.
 
+## Terraform create/restore policy hold
+
+The API evidence above is not sufficient to render a safe Terraform restore
+grant. The v6.75 cluster and instance Create handlers call RestoreFromDbBackup
+only when a restore block is present; both explicitly reject REPLACE_EXISTING
+([cluster](https://github.com/hashicorp/terraform-provider-aws/blob/1a255867a555566ae80f4af1ccc930e775c941c7/internal/service/timestreaminfluxdb/db_cluster.go#L570),
+[instance](https://github.com/hashicorp/terraform-provider-aws/blob/1a255867a555566ae80f4af1ccc930e775c941c7/internal/service/timestreaminfluxdb/db_instance.go#L631)).
+AWS documents that mode as destructive and provides an IAM mode restriction:
+[restore guide](https://docs.aws.amazon.com/timestream/latest/developerguide/influxdb2-customer-managed-backup-restore.html),
+[action and condition reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_timestream-influxdb.html).
+
+The current Terraform analyzer returns only type/lifecycle and provider version.
+It retains neither restore presence nor mode. API flattening also loses caller
+origin. Adding an unconditioned restore grant, inferring omitted inputs, or
+silently deleting the call would therefore be unsafe. No automatic Terraform
+restore grant is supported by this patch.
+
+The CLI holds both v6.75 resource Create entries before flattening (even if their
+restore evidence is missing), and any Terraform mapping that contains the restore
+operation. A policy-statement check also rejects the restore action or ambiguous
+wildcard actions introduced by a future carrier. JSON and HCL use that check
+before returning any output. Mixed requests fail as a whole, and conditional
+opt-in cannot override the hold. Explicit known NEW_RESOURCE configuration is
+held too, because the analyzer cannot establish it from the retained model.
+
+Supported fallback: select only the separate non-create lifecycles actually
+needed, then review their existing coverage limitations. This does not fix the
+four inherited tag omissions described below. Create/restore policies must be
+authored and reviewed separately. For an actual restore, explicitly configure
+restore_mode NEW_RESOURCE and scope the manual grant to the concrete backup ARN
+with an enforced StringEquals timestream-influxdb:RestoreMode = NEW_RESOURCE
+condition. Ordinary creation must not acquire restore access by default.
+
+Generated mapping bytes retain every actual provider API call as reference
+evidence. Independent SDK/API policy interfaces retain their existing behavior;
+they receive explicit operations and cannot recover Terraform provenance after
+flattening. Library consumers must not bypass the Terraform CLI hold by treating
+the flat mapping as a reviewed create policy. Supporting automatic restore will
+require request evidence and origin-aware, enforced IAM constraints, not a global
+exception for RestoreFromDbBackup.
+
 ## Native framework resource hooks
 
 The new resources expose inner CRUD handlers, but actual provider dispatch runs
