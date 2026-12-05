@@ -9,6 +9,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -269,7 +270,21 @@ func run() error {
 	slices.SortFunc(rows, compareMappingRows)
 	rows = compactMappingRows(rows)
 
-	encoder := json.NewEncoder(os.Stdout)
+	return encodeMappingRows(os.Stdout, rows)
+}
+
+func encodeMappingRows(output io.Writer, rows []mappingRow) error {
+	// This helper is also runnable directly. Refuse the complete output before
+	// writing a byte, rather than expose an unqualified restore call or silently
+	// omit a reachable branch. Request/mode constraints need a reviewed schema.
+	for _, row := range rows {
+		for _, api := range row.APIMethods {
+			if strings.EqualFold(api.Name, "RestoreFromDbBackup") {
+				return fmt.Errorf("withheld Terraform mapping %s %s %s -> %s:%s: request applicability and an enforced NEW_RESOURCE restriction cannot be represented; refusing the complete snapshot", row.Kind, row.TypeName, row.Action, api.Service, api.Name)
+			}
+		}
+	}
+	encoder := json.NewEncoder(output)
 	encoder.SetEscapeHTML(false)
 	return encoder.Encode(rows)
 }

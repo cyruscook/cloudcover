@@ -25,7 +25,6 @@ pub(crate) fn build_policy(
     let review = AwsProvider::new()
         .review_permissions_policy(&api_methods, include_conditional)
         .map_err(|error| CliError::Runtime(error.to_string()))?;
-    crate::terraform_restore::check_rendered_policy(language, &review.policy)?;
     report_legacy_dispositions(&api_methods);
     report_conditional(&review.conditional_permissions, include_conditional);
     Ok(review.policy)
@@ -39,14 +38,6 @@ pub(crate) fn build_terraform_policy(
 ) -> Result<String, CliError> {
     let api_methods = build_api_methods(path, language, lifecycle)?;
     report_fas_coverage(&api_methods)?;
-    if language == Language::Terraform {
-        // Inspect the same statement model before HCL serialization. This also
-        // catches a future direct/dependent/FAS carrier of the held permission.
-        let review = AwsProvider::new()
-            .review_permissions_policy(&api_methods, include_conditional)
-            .map_err(|error| CliError::Runtime(error.to_string()))?;
-        crate::terraform_restore::check_rendered_policy(language, &review.policy)?;
-    }
     let review = AwsProvider::new()
         .review_permissions_policy_hcl(&api_methods, include_conditional)
         .map_err(|error| CliError::Runtime(error.to_string()))?;
@@ -256,7 +247,6 @@ fn build_terraform_api_methods(
                 method.action()
             )));
         };
-        crate::terraform_restore::check_entry(analysis.provider_version(), method, mapped_methods)?;
         api_methods.extend(complete_api_methods(mapped_methods)?.iter().cloned());
     }
     Ok(api_methods.into_iter().collect())

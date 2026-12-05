@@ -226,7 +226,7 @@ mod tests {
 
     #[test]
     fn reviewed_list_tags_follow_registration_and_returned_state() -> Result<(), &'static str> {
-        for version in ["6.74.0", "6.75.0"] {
+        for version in ["6.74.0"] {
             let TerraformProviderAwsMappingsLookup::Supported(mappings) =
                 sdk_method_mappings(version)
             else {
@@ -323,80 +323,29 @@ mod tests {
     }
 
     #[test]
-    fn reviewed_675_wrapper_calls_are_preserved() -> Result<(), &'static str> {
-        let TerraformProviderAwsMappingsLookup::Supported(mappings) = sdk_method_mappings("6.75.0")
-        else {
-            return Err("missing v6.75.0 mappings");
-        };
-        for (kind, type_name, action, expected) in [
-            (
-                "list_resource",
-                "aws_ebs_encryption_by_default",
-                "list",
-                &["GetEbsEncryptionByDefault"][..],
-            ),
-            (
-                "list_resource",
-                "aws_efs_mount_target",
-                "list",
-                &["DescribeMountTargetSecurityGroups", "DescribeMountTargets"][..],
-            ),
-            (
-                "list_resource",
-                "aws_eventbridgev2_event_bus",
-                "list",
-                &["DescribeEventBus", "ListEventBuses", "ListTagsForResource"][..],
-            ),
-            (
-                "list_resource",
-                "aws_timestreaminfluxdb_db_backup",
-                "list",
-                &["GetDbBackup", "ListDbBackups", "ListTagsForResource"][..],
-            ),
-            (
-                "resource",
-                "aws_eventbridgev2_event_bus",
-                "read",
-                &["DescribeEventBus", "ListTagsForResource"][..],
-            ),
-            (
-                "resource",
-                "aws_eventbridgev2_event_bus",
-                "update",
-                &[
-                    "DescribeEventBus",
-                    "TagResource",
-                    "UntagResource",
-                    "UpdateEventBus",
-                ][..],
-            ),
-            (
-                "resource",
-                "aws_timestreaminfluxdb_db_backup",
-                "read",
-                &["GetDbBackup", "ListTagsForResource"][..],
-            ),
-            (
-                "resource",
-                "aws_timestreaminfluxdb_db_backup",
-                "update",
-                &["TagResource", "UntagResource"][..],
-            ),
-        ] {
-            let mapping = mappings
-                .iter()
-                .find(|row| row.kind == kind && row.type_name == type_name && row.action == action)
-                .ok_or("missing reviewed entrypoint")?;
-            assert_eq!(
-                mapping
-                    .api_methods
-                    .map(|method| method.name)
-                    .collect::<Vec<_>>(),
-                expected,
-                "{kind} {type_name} {action}"
-            );
+    fn withheld_release_cannot_be_flattened_and_no_published_row_exposes_restore() {
+        assert!(!provider_versions().contains(&"6.75.0"));
+        assert_eq!(
+            sdk_method_mappings("6.75.0"),
+            TerraformProviderAwsMappingsLookup::Unknown
+        );
+        for version in provider_versions() {
+            if let TerraformProviderAwsMappingsLookup::Supported(rows) =
+                sdk_method_mappings(version)
+            {
+                for row in rows {
+                    assert!(
+                        row.api_methods
+                            .iter()
+                            .all(|api| !api.name.eq_ignore_ascii_case("RestoreFromDbBackup")),
+                        "{version} {} {} {}",
+                        row.kind,
+                        row.type_name,
+                        row.action
+                    );
+                }
+            }
         }
-        Ok(())
     }
 
     #[test]

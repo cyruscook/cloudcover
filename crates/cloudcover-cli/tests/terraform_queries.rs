@@ -127,15 +127,14 @@ fn reachable_child_query_rejects_the_whole_cli_request() -> Result<(), Box<dyn E
 }
 
 #[test]
-fn provider_675_mapping_fix_keeps_list_queries_rejected_and_managed_reads_unchanged()
+fn historical_mapping_keeps_list_queries_rejected_and_managed_reads_supported()
 -> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new()?;
     fixture.write(
         "main.tf",
         "resource \"aws_iam_user\" \"user\" { name = \"example\" }\n",
     )?;
-    let mut historical = Vec::new();
-    for version in ["6.74.0", "6.75.0"] {
+    for version in ["6.74.0"] {
         fixture.write(".terraform.lock.hcl", &format!("provider \"registry.terraform.io/hashicorp/aws\" {{\n version = \"{version}\"\n hashes = []\n}}\n"))?;
         for format in ["json", "terraform"] {
             for conditional in [false, true] {
@@ -159,11 +158,6 @@ fn provider_675_mapping_fix_keeps_list_queries_rejected_and_managed_reads_unchan
                     String::from_utf8_lossy(&output.stderr)
                 );
                 assert!(String::from_utf8_lossy(&output.stdout).contains("iam:GetUser"));
-                if version == "6.74.0" {
-                    historical.push(output.stdout);
-                } else {
-                    assert_eq!(output.stdout, historical.remove(0));
-                }
             }
         }
     }
@@ -242,124 +236,6 @@ fn managed_only_json_and_ignored_queries_preserve_exact_cli_output() -> Result<(
     }
     Ok(())
 }
-
-#[test]
-fn provider_675_native_tag_hooks_reach_the_cli() -> Result<(), Box<dyn Error>> {
-    let fixture = Fixture::new()?;
-    fixture.write(".terraform.lock.hcl", "provider \"registry.terraform.io/hashicorp/aws\" {\n version = \"6.75.0\"\n hashes = []\n}\n")?;
-    for (type_name, lifecycle, expected) in [
-        (
-            "aws_timestreaminfluxdb_db_backup",
-            "read",
-            &[
-                "timestream-influxdb:GetDbBackup",
-                "timestream-influxdb:ListTagsForResource",
-            ][..],
-        ),
-        (
-            "aws_timestreaminfluxdb_db_backup",
-            "update",
-            &[
-                "timestream-influxdb:TagResource",
-                "timestream-influxdb:UntagResource",
-            ][..],
-        ),
-        (
-            "aws_eventbridgev2_event_bus",
-            "read",
-            &["events:DescribeEventBus", "events:ListTagsForResource"][..],
-        ),
-        (
-            "aws_eventbridgev2_event_bus",
-            "update",
-            &[
-                "events:DescribeEventBus",
-                "events:TagResource",
-                "events:UntagResource",
-                "events:UpdateEventBus",
-            ][..],
-        ),
-    ] {
-        fixture.write(
-            "main.tf",
-            &format!("resource \"{type_name}\" \"example\" {{}}\n"),
-        )?;
-        for format in ["json", "terraform"] {
-            for conditional in [false, true] {
-                let mut command = Command::new(env!("CARGO_BIN_EXE_cloudcover"));
-                command.args([
-                    "policy",
-                    "--language",
-                    "terraform",
-                    "--lifecycle",
-                    lifecycle,
-                    "--format",
-                    format,
-                ]);
-                if conditional {
-                    command.arg("--include-conditional");
-                }
-                let output = command.arg(&fixture.0).output()?;
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                assert!(output.status.success(), "{stderr}");
-                let stdout = String::from_utf8(output.stdout)?;
-                for action in expected {
-                    assert!(stdout.contains(action), "missing {action}: {stdout}");
-                }
-                assert!(!stdout.contains("timestream-influxdb:CreateDbBackup"));
-                assert!(!stdout.contains("timestream-influxdb:DeleteDbBackup"));
-                assert!(!stdout.contains("events:CreateEventBus"));
-                assert!(!stdout.contains("events:DeleteEventBus"));
-                assert!(!stdout.contains("iam:"));
-                if format == "json" {
-                    assert_json_actions(&stdout, expected)?;
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-fn assert_json_actions(stdout: &str, expected: &[&str]) -> Result<(), Box<dyn Error>> {
-    let policy: serde_json::Value = serde_json::from_str(stdout)?;
-    let mut actions = policy["Statement"]
-        .as_array()
-        .ok_or("missing statements")?
-        .iter()
-        .flat_map(|statement| statement["Action"].as_array().into_iter().flatten())
-        .map(|action| action.as_str().ok_or("non-string action"))
-        .collect::<Result<Vec<_>, _>>()?;
-    actions.sort_unstable();
-    actions.dedup();
-    assert_eq!(actions, expected);
-    Ok(())
-}
-
-#[test]
-fn provider_675_unresolved_authorization_rejects_whole_cli_requests() -> Result<(), Box<dyn Error>>
-{
-    let fixture = Fixture::new()?;
-    fixture.write(".terraform.lock.hcl", "provider \"registry.terraform.io/hashicorp/aws\" {\n version = \"6.75.0\"\n hashes = []\n}\n")?;
-    // The pin lists Continuum operations but does not establish direct IAM.
-    for mixed in [false, true] {
-        let mut source = "resource \"aws_continuum_collector\" \"example\" {}\n".to_owned();
-        if mixed {
-            source.push_str("resource \"aws_iam_user\" \"user\" { name = \"example\" }\n");
-        }
-        fixture.write("main.tf", &source)?;
-        for format in ["json", "terraform"] {
-            for conditional in [false, true] {
-                let output = policy(&fixture.0, format, conditional)?;
-                let stderr = String::from_utf8(output.stderr)?;
-                assert_eq!(output.status.code(), Some(1), "{stderr}");
-                assert!(output.stdout.is_empty(), "partial {format} policy escaped");
-                assert!(stderr.contains("continuum"), "{stderr}");
-            }
-        }
-    }
-    Ok(())
-}
-
 #[test]
 fn default_and_explicit_go_paths_keep_ignoring_terraform_query_files() -> Result<(), Box<dyn Error>>
 {

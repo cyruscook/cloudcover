@@ -48,17 +48,19 @@ when `read` is selected. The selection covers provider operations for the
 configuration. Terraform backend access and state locking need separate
 permissions.
 
-Provider v6.75.0 InfluxDB cluster/instance create and default policies currently
-require manual review. Their provider handlers can restore from a backup, but
-CloudCover's Terraform input model cannot distinguish ordinary create from
-restore or preserve the provider's `NEW_RESOURCE` restriction. The CLI rejects
-the whole request with empty stdout, including mixed resources and
-`--include-conditional`; it does not return a partial create policy. Non-create
-lifecycle selections remain available with their existing coverage limitations.
-Author create/restore policies separately. For an actual restore, explicitly set
-`restore_mode = "NEW_RESOURCE"` and enforce that mode through
-`timestream-influxdb:RestoreMode` on a concrete backup ARN. See the
-[source review and manual fallback](docs/terraform-675-source-review.md).
+Terraform AWS provider v6.75.0 mappings are withheld entirely. Its InfluxDB
+create handlers can restore from a backup, but the public flat API-list contract
+cannot retain request applicability or enforce the provider's `NEW_RESOURCE`
+restriction. Version lookup and policy generation reject v6.75, including mixed
+requests and every lifecycle selection. The snapshot is absent from packaged JSON,
+Rust mappings and the data browser; source generation refuses to publish it.
+No subset of that version is presented as supported.
+
+Use a genuinely matching supported provider release, or author and review the
+v6.75 policy separately. Do not relabel a v6.75 configuration as an older version.
+For an actual restore, explicitly set `restore_mode = "NEW_RESOURCE"` and enforce
+`timestream-influxdb:RestoreMode = NEW_RESOURCE` on a concrete backup ARN.
+See the [publication boundary and source review](docs/terraform-675-source-review.md).
 
 Use `--format terraform` to write a Terraform `aws_iam_policy_document` data
 source in HCL. The same lifecycle selection applies.

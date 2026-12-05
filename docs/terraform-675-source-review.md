@@ -1,8 +1,8 @@
 # Terraform AWS v6.75.0 source review
 
-This supersedes the generated output proposed in #115 at
+The source corrections supersede the generated output proposed in #115 at
 `739ebc6128c94042412fada8e406d7bd694bf8ae`. It does not modify that bot branch.
-The upstream tag resolves to HashiCorp commit
+The complete v6.75 snapshot remains withheld from publication. The upstream tag resolves to HashiCorp commit
 `1a255867a555566ae80f4af1ccc930e775c941c7`.
 
 ## List interception
@@ -47,50 +47,68 @@ Provider sources are linked at the exact commit above.
 | [InfluxDB cluster create](https://github.com/hashicorp/terraform-provider-aws/blob/1a255867a555566ae80f4af1ccc930e775c941c7/internal/service/timestreaminfluxdb/db_cluster.go) | 1 | Keep CreateDbCluster/GetDbCluster and the new RestoreFromDbBackup branch. |
 | [InfluxDB instance create](https://github.com/hashicorp/terraform-provider-aws/blob/1a255867a555566ae80f4af1ccc930e775c941c7/internal/service/timestreaminfluxdb/db_instance.go) | 1 | Keep CreateDbInstance/GetDbInstance and RestoreFromDbBackup. |
 
-The nine corrections versus #115 are three already-corrected v6.74 list rows,
-two newly untagged list rows and four managed-resource rows. Other proposed API
-sets are retained. Historical generated releases are not rewritten.
+In the non-published evidence comparison, nine API sets differ from #115: three
+already-corrected v6.74 list rows, two newly untagged list rows and four
+managed-resource rows. The remaining source call sets are retained as evidence.
+The complete v6.75 snapshot is withheld; historical releases are not rewritten.
 
-## Terraform create/restore policy hold
+## Publication boundary: complete v6.75 snapshot withheld
 
-The API evidence above is not sufficient to render a safe Terraform restore
-grant. The v6.75 cluster and instance Create handlers call RestoreFromDbBackup
-only when a restore block is present; both explicitly reject REPLACE_EXISTING
+The v6.75 cluster and instance Create handlers call RestoreFromDbBackup only
+when a restore block is present and reject REPLACE_EXISTING
 ([cluster](https://github.com/hashicorp/terraform-provider-aws/blob/1a255867a555566ae80f4af1ccc930e775c941c7/internal/service/timestreaminfluxdb/db_cluster.go#L570),
 [instance](https://github.com/hashicorp/terraform-provider-aws/blob/1a255867a555566ae80f4af1ccc930e775c941c7/internal/service/timestreaminfluxdb/db_instance.go#L631)).
 AWS documents that mode as destructive and provides an IAM mode restriction:
 [restore guide](https://docs.aws.amazon.com/timestream/latest/developerguide/influxdb2-customer-managed-backup-restore.html),
 [action and condition reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_timestream-influxdb.html).
 
-The current Terraform analyzer returns only type/lifecycle and provider version.
-It retains neither restore presence nor mode. API flattening also loses caller
-origin. Adding an unconditioned restore grant, inferring omitted inputs, or
-silently deleting the call would therefore be unsafe. No automatic Terraform
-restore grant is supported by this patch.
+A CLI-only hold is insufficient. The public model is an iterable API-name list;
+its raw JSON and serialized provider mappings have no request applicability,
+unsupported-entry status, concrete backup scope or enforceable mode condition.
+Flattening discards Terraform origin, so the ordinary API renderer cannot recover
+those restrictions. Deleting just the call, using an empty API list, an invented
+sentinel, or retaining a grant with a warning would be unsafe. A per-entry schema
+change needs independent review of every existing consumer and legacy decoder.
 
-The CLI holds both v6.75 resource Create entries before flattening (even if their
-restore evidence is missing), and any Terraform mapping that contains the restore
-operation. A policy-statement check also rejects the restore action or ambiguous
-wildcard actions introduced by a future carrier. JSON and HCL use that check
-before returning any output. Mixed requests fail as a whole, and conditional
-opt-in cannot override the hold. Explicit known NEW_RESOURCE configuration is
-held too, because the analyzer cannot establish it from the retained model.
+This patch therefore withholds the complete v6.75 snapshot. There is no v6.75
+JSON delta in the package, no indexed Rust version and no browser snapshot. Public
+lookup returns Unknown; AwsProvider rejects the requested version before returning
+any mapping. CLI requests fail with empty stdout, including mixed resources,
+JSON/HCL, both conditional modes, and every lifecycle selection. No apparently
+safe subset is exposed. No public enum, error shape or mapping schema changes.
 
-Supported fallback: select only the separate non-create lifecycles actually
-needed, then review their existing coverage limitations. This does not fix the
-four inherited tag omissions described below. Create/restore policies must be
-authored and reviewed separately. For an actual restore, explicitly configure
-restore_mode NEW_RESOURCE and scope the manual grant to the concrete backup ARN
-with an enforced StringEquals timestream-influxdb:RestoreMode = NEW_RESOURCE
-condition. Ordinary creation must not acquire restore access by default.
+Generation rejects the exact v6.75 selection before recovery or output writes.
+Shared Rust data validation also rejects that version even if restore evidence
+is missing or a false unsupported marker is supplied. Any future flat mapping
+containing RestoreFromDbBackup is rejected as a complete snapshot, including an
+ambiguous service spelling. This is enforced for raw inputs, cached snapshots,
+replacements and the standalone Go analyzer's JSON output. Metadata contracts
+check the same boundary. Nothing silently drops the reachable API call.
 
-Generated mapping bytes retain every actual provider API call as reference
-evidence. Independent SDK/API policy interfaces retain their existing behavior;
-they receive explicit operations and cannot recover Terraform provenance after
-flattening. Library consumers must not bypass the Terraform CLI hold by treating
-the flat mapping as a reviewed create policy. Supporting automatic restore will
-require request evidence and origin-aware, enforced IAM constraints, not a global
-exception for RestoreFromDbBackup.
+| Public surface | Result after this patch |
+| --- | --- |
+| SDK crate provider_versions / sdk_method_mappings | v6.75 absent / Unknown; older snapshots unchanged. |
+| SDK row/api iterators and packaged data/*.json | No v6.75 mapping is available to flatten. |
+| AwsProvider list_sdks / sdk_method_mappings and serialized mappings | v6.75 absent / unsupported-version error; no partial Vec. |
+| CLI policy, JSON and HCL | Whole v6.75 request rejected, including non-create lifecycles. |
+| Site-data generate / Terraform JSON browser files | Latest remains v6.74; no v6.75 index or stale version file. |
+| Rust generator and standalone Go analyzer | Refuse unsafe complete output, rather than emit a partial snapshot. |
+| Explicit SDK/API operation interfaces and independent IAM evidence | Existing contract unchanged; no fabricated request or condition. |
+
+Supported fallback: use a genuinely matching supported provider release, or
+review and author v6.75 permissions separately. Do not edit a lock file to apply
+v6.74 mappings to v6.75 code. An actual manual restore must explicitly configure
+NEW_RESOURCE and use the concrete backup ARN with an enforced StringEquals
+condition on timestream-influxdb:RestoreMode. Automatic v6.75 policy generation
+remains unsupported until a reviewed request/origin-aware contract exists.
+
+The earlier complete regenerated evidence is retained immutably in commit
+`2564704899e8460407e3ce27fb669ddebfef9e47` (data SHA-256
+`b33e77fc0b59ada6ff037c16654b65f35374bd69219f0d5cfdf3c8b72888f1a6`).
+It is review evidence, not a released or newly packaged snapshot. All 526 prior
+JSON files remain byte-identical. The separately useful source/tag corrections,
+recording-client fixtures and source-receipt checks remain in this patch and
+compatible with v6.74. The complete v6.75 data update must not ship with them.
 
 ## Native framework resource hooks
 
@@ -122,21 +140,22 @@ Controlled executable fixtures cover identity-only, full users with nil/empty/
 present tags, actual User/Role fallback, retained direct tags and parent-error
 reads, and native tag read/update interception. They use recording clients only.
 Real-source receipt tests verify both reviewed tags and reject file drift.
-Mapping tests verify real generated rows; public provider tests exercise JSON and
+Mapping tests verify historical generated rows and refusal of withheld data; public provider tests exercise JSON and
 parsed/round-tripped HCL, both conditional modes, and mixed unknown rejection.
 
 The user-facing Terraform CLI still rejects list queries, including .tfquery.hcl,
-.tfquery.json and list blocks in .tf. New-version regressions test this rejection
-with empty stdout and managed-resource read parity through the actual CLI.
+.tfquery.json and list blocks in .tf. Withheld-version regressions test rejection of all policy requests with empty
+stdout; historical-version regressions retain managed-resource support.
 These source mappings do not implement list-query analysis or request-argument
 inference. Conditional source branches are conservatively unioned.
 The pinned `events` document explicitly indexes the `eventbridgev2` SDK name on
 its operations, including the tag calls. EventBridge V2 therefore has positive
-CLI coverage using `events` permissions; a missing same-name service document is
-not evidence of an authorization gap. Continuum's operations, in contrast, lack
-direct authorization evidence and remain whole-request errors.
+operation evidence using `events` permissions; its v6.75 Terraform snapshot is
+withheld. A missing same-name service document is not evidence of a gap.
+Continuum's operations lack direct authorization evidence. Their v6.75 Terraform
+entrypoints are also unavailable with the complete withheld snapshot.
 
-The generated manifest retains the repository's `legacy_unverified` source
+The manifest retains the repository's `legacy_unverified` source
 classification; local exact-tag/source receipts do not silently upgrade that
 public provenance claim. Mapping an SDK API is distinct from resolving its IAM
 authorization. New operations absent from the pinned SAR remain incomplete and

@@ -887,10 +887,76 @@ fn explicit_restore_api_templates_keep_their_independent_contract() -> Result<()
 }
 
 #[test]
+fn withheld_terraform_release_cannot_supply_flattenable_public_mappings() {
+    let provider = AwsProvider::new();
+    assert!(
+        !provider
+            .list_sdks()
+            .iter()
+            .any(|sdk| sdk.language() == Language::Terraform && sdk.version() == Some("6.75.0"))
+    );
+    let sdk = ResolvedSdk::new(
+        Sdk::new("terraform-provider-aws", Language::Terraform).with_version("6.75.0"),
+    );
+    assert!(
+        matches!(provider.sdk_method_mappings(&sdk), Err(AwsError::UnsupportedSdkVersion { name, version }) if name == "terraform-provider-aws" && version == "6.75.0")
+    );
+}
+
+#[test]
+fn published_terraform_api_evidence_has_no_indirect_restore_grant() -> Result<(), Box<dyn Error>> {
+    use cloudcover_terraform_provider_aws::{
+        TerraformProviderAwsMappingsLookup, provider_versions, sdk_method_mappings,
+    };
+    let provider = AwsProvider::new();
+    let mut raw = std::collections::BTreeSet::new();
+    for version in provider_versions() {
+        if let TerraformProviderAwsMappingsLookup::Supported(rows) = sdk_method_mappings(version) {
+            for row in rows {
+                for api in row.api_methods {
+                    raw.insert((api.service, api.name));
+                }
+            }
+        }
+    }
+    let mut reviewed = 0;
+    for (service, operation) in raw {
+        let Ok(method) = provider.resolve_client_operation(service, operation) else {
+            continue;
+        };
+        for conditional in [false, true] {
+            // Unresolved/held authorization remains an error. Successful
+            // carrier/FAS policies must not acquire restore via another API.
+            let Ok(json) =
+                provider.review_permissions_policy(std::slice::from_ref(&method), conditional)
+            else {
+                continue;
+            };
+            assert!(
+                !json.policy.to_string().contains("RestoreFromDbBackup"),
+                "{service}:{operation}"
+            );
+            let hcl = provider
+                .review_permissions_policy_hcl(std::slice::from_ref(&method), conditional)?;
+            assert!(
+                !hcl.policy.contains("RestoreFromDbBackup"),
+                "{service}:{operation}"
+            );
+            reviewed += 1;
+        }
+    }
+    assert!(
+        reviewed > 1000,
+        "insufficient public evidence checked: {reviewed}"
+    );
+    Ok(())
+}
+
+#[test]
 fn terraform_reviewed_user_lists_reach_both_policy_renderers_without_unrelated_tags()
 -> Result<(), Box<dyn Error>> {
     let provider = AwsProvider::new();
-    for version in ["6.74.0", "6.75.0"] {
+    for version in ["6.74.0"] {
         let mappings = provider.sdk_method_mappings(&ResolvedSdk::new(
             Sdk::new("terraform-provider-aws", Language::Terraform).with_version(version),
         ))?;

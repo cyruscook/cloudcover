@@ -54,26 +54,26 @@ fn policy(
     Ok(cmd.arg(path).output()?)
 }
 
-fn assert_held(path: &Path) -> Result<(), Box<dyn Error>> {
-    for lifecycle in [None, Some("create"), Some("read,create")] {
+fn assert_withheld(path: &Path) -> Result<(), Box<dyn Error>> {
+    for lifecycle in [
+        None,
+        Some("create"),
+        Some("read"),
+        Some("read,update"),
+        Some("delete"),
+    ] {
         for format in ["json", "terraform"] {
             for conditional in [false, true] {
                 let out = policy(path, lifecycle, format, conditional)?;
                 let stderr = String::from_utf8(out.stderr)?;
                 assert_eq!(out.status.code(), Some(1), "{stderr}");
                 assert!(out.stdout.is_empty(), "partial {format} policy escaped");
-                for message in [
-                    "manual review",
-                    "no policy was generated",
-                    "cannot distinguish",
-                    "NEW_RESOURCE",
-                    "concrete backup ARN",
-                    "StringEquals",
-                    "timestream-influxdb:RestoreMode",
-                    "--include-conditional does not override",
-                ] {
-                    assert!(stderr.contains(message), "missing {message}: {stderr}");
-                }
+                assert!(
+                    stderr.contains("unsupported version")
+                        && stderr.contains("6.75.0")
+                        && stderr.contains("terraform-provider-aws"),
+                    "{stderr}"
+                );
             }
         }
     }
@@ -81,7 +81,7 @@ fn assert_held(path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn ordinary_known_unknown_dynamic_and_unsupported_restore_inputs_hold_whole_requests()
+fn withheld_release_rejects_ordinary_known_unknown_dynamic_and_mixed_requests()
 -> Result<(), Box<dyn Error>> {
     for resource in [
         "aws_timestreaminfluxdb_db_cluster",
@@ -104,7 +104,7 @@ fn ordinary_known_unknown_dynamic_and_unsupported_restore_inputs_hold_whole_requ
                     text.push_str("resource \"aws_s3_bucket\" \"supported\" {}\n");
                 }
                 fixture.write("main.tf", &text)?;
-                assert_held(&fixture.0)?;
+                assert_withheld(&fixture.0)?;
             }
         }
     }
@@ -112,7 +112,26 @@ fn ordinary_known_unknown_dynamic_and_unsupported_restore_inputs_hold_whole_requ
 }
 
 #[test]
-fn json_configuration_and_reachable_child_cannot_hide_the_hold() -> Result<(), Box<dyn Error>> {
+fn whole_withheld_release_has_no_safe_looking_partial_subset() -> Result<(), Box<dyn Error>> {
+    for resource in [
+        "aws_s3_bucket",
+        "aws_iam_user",
+        "aws_eventbridgev2_event_bus",
+        "aws_timestreaminfluxdb_db_backup",
+    ] {
+        let fixture = Fixture::new("6.75.0")?;
+        fixture.write(
+            "main.tf",
+            &format!("resource \"{resource}\" \"example\" {{}}\n"),
+        )?;
+        assert_withheld(&fixture.0)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn json_configuration_and_reachable_child_cannot_hide_the_withheld_version()
+-> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new("6.75.0")?;
     fixture.write("main.tf", "resource \"aws_s3_bucket\" \"supported\" {}\nmodule \"child\" { source = \"example/db/aws\" }\n")?;
     fixture.write(
@@ -120,82 +139,38 @@ fn json_configuration_and_reachable_child_cannot_hide_the_hold() -> Result<(), B
         r#"{"Modules":[{"Key":"child","Dir":".terraform/modules/child"}]}"#,
     )?;
     fixture.write(".terraform/modules/child/db.tf.json", r#"{"resource":{"aws_timestreaminfluxdb_db_cluster":{"example":{"name":"example","restore":[{"source_db_backup_id":"backup-example","restore_mode":"NEW_RESOURCE"}]}}}}"#)?;
-    assert_held(&fixture.0)?;
+    assert_withheld(&fixture.0)?;
     Ok(())
 }
 
 #[test]
-fn historical_create_and_non_create_lifecycles_preserve_outputs() -> Result<(), Box<dyn Error>> {
+fn matching_historical_provider_remains_usable() -> Result<(), Box<dyn Error>> {
     for resource in [
         "aws_timestreaminfluxdb_db_cluster",
         "aws_timestreaminfluxdb_db_instance",
     ] {
-        let old = Fixture::new("6.74.0")?;
-        let new = Fixture::new("6.75.0")?;
-        let text = format!(
-            "resource \"{resource}\" \"example\" {{\n name = \"example\"\n tags = {{ example = \"value\" }}\n}}\n"
-        );
-        old.write("main.tf", &text)?;
-        new.write("main.tf", &text)?;
-        for format in ["json", "terraform"] {
-            for conditional in [false, true] {
-                let historical = policy(&old.0, Some("create"), format, conditional)?;
-                assert!(
-                    historical.status.success(),
-                    "{}",
-                    String::from_utf8_lossy(&historical.stderr)
-                );
-                assert!(
-                    !String::from_utf8_lossy(&historical.stdout).contains("RestoreFromDbBackup")
-                );
-                for lifecycle in ["read", "update", "delete", "read,update,delete"] {
-                    let before = policy(&old.0, Some(lifecycle), format, conditional)?;
-                    let after = policy(&new.0, Some(lifecycle), format, conditional)?;
-                    assert!(
-                        before.status.success(),
-                        "{}",
-                        String::from_utf8_lossy(&before.stderr)
-                    );
-                    assert!(
-                        after.status.success(),
-                        "{}",
-                        String::from_utf8_lossy(&after.stderr)
-                    );
-                    assert_eq!(before.stdout, after.stdout);
-                    assert!(
-                        !String::from_utf8_lossy(&after.stdout).contains("RestoreFromDbBackup")
-                    );
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-#[test]
-fn unrelated_normal_create_still_works() -> Result<(), Box<dyn Error>> {
-    let old = Fixture::new("6.74.0")?;
-    let new = Fixture::new("6.75.0")?;
-    for resource in ["aws_s3_bucket", "aws_iam_user"] {
-        let text = format!("resource \"{resource}\" \"example\" {{}}\n");
-        old.write("main.tf", &text)?;
-        new.write("main.tf", &text)?;
-        for lifecycle in [None, Some("create")] {
+        let fixture = Fixture::new("6.74.0")?;
+        fixture.write(
+            "main.tf",
+            &format!("resource \"{resource}\" \"example\" {{ name = \"example\" }}\n"),
+        )?;
+        for lifecycle in [
+            None,
+            Some("create"),
+            Some("read"),
+            Some("update"),
+            Some("delete"),
+            Some("read,update,delete"),
+        ] {
             for format in ["json", "terraform"] {
                 for conditional in [false, true] {
-                    let before = policy(&old.0, lifecycle, format, conditional)?;
-                    let after = policy(&new.0, lifecycle, format, conditional)?;
+                    let out = policy(&fixture.0, lifecycle, format, conditional)?;
                     assert!(
-                        before.status.success(),
+                        out.status.success(),
                         "{}",
-                        String::from_utf8_lossy(&before.stderr)
+                        String::from_utf8_lossy(&out.stderr)
                     );
-                    assert!(
-                        after.status.success(),
-                        "{}",
-                        String::from_utf8_lossy(&after.stderr)
-                    );
-                    assert_eq!(before.stdout, after.stdout);
+                    assert!(!String::from_utf8_lossy(&out.stdout).contains("RestoreFromDbBackup"));
                 }
             }
         }
