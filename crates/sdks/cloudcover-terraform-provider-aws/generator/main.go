@@ -223,7 +223,7 @@ func run() error {
 		}
 		for _, handler := range handlers {
 			handlerAnalyzer := analyzer
-			if len(handler.interfaceBindings) > 0 || len(handler.functionBindings) > 0 || isUserListEntrypoint(spec) || isReviewedUntaggedListSpec(spec) {
+			if len(handler.interfaceBindings) > 0 || len(handler.functionBindings) > 0 || isUserListEntrypoint(spec) || isReviewedUntaggedListSpec(spec) || needsFrameworkTagReview(spec) {
 				// Shared embedded lifecycle methods dispatch differently for each
 				// factory. Their summaries must not leak into another resource.
 				handlerAnalyzer = newAPIMethodAnalyzer(index, sdkMappings, spec.packagePath)
@@ -236,7 +236,18 @@ func run() error {
 			if isReviewedUntaggedListSpec(spec) && matchesTagProtocol(*providerDir) && reviewedProviderCheckout(*providerDir) {
 				handlerAnalyzer.pruned = unregisteredListTagInterceptorRanges(index)
 			}
-			analysis, err := handlerAnalyzer.collect(handler.funcs)
+			roots := handler.funcs
+			if needsFrameworkTagReview(spec) {
+				if err := verifyFrameworkTagSource(*providerDir, spec); err != nil {
+					return err
+				}
+				tagRoots, err := frameworkTagRoots(index, spec, handler.action)
+				if err != nil {
+					return err
+				}
+				roots = append(append([]*ssa.Function{}, roots...), tagRoots...)
+			}
+			analysis, err := handlerAnalyzer.collect(roots)
 			if err != nil {
 				return fmt.Errorf(
 					"collect API methods for %s %s %s handler: %w",
@@ -3966,8 +3977,9 @@ func (analyzer *apiMethodAnalyzer) excluded(pos token.Pos) bool {
 }
 
 // Bounded adapters for the reviewed list-resource registration/tag protocol.
-// Reviewed at terraform-provider-aws v6.74.0, commit
-// 37a03ed2ae866e067de31f8288c039ab53e132f1. Hashes cover registration, context
+// Reviewed at terraform-provider-aws v6.74.0 (37a03ed2ae866e067de31f8288c039ab53e132f1)
+// and v6.75.0 (1a255867a555566ae80f4af1ccc930e775c941c7). These files are identical.
+// Hashes cover registration, context
 // identity, Some(empty) semantics and the framework/SDK list interceptor wiring.
 // go.mod is checked after the existing loadProviderIndex tool-requirement cleanup;
 // the module graph and checksums also bind the external framework/logging helpers.
@@ -3995,6 +4007,19 @@ var reviewedUserListTagState = map[string]string{
 	"internal/service/iam/tags_gen.go":            "ae8836a87b797b2eef83af6f50e1c56c1511849e5d4bb744426f1e4a190059bb",
 }
 
+var reviewedFrameworkTagState = map[string]string{
+	"internal/provider/framework/tags_interceptor.go":            "a3da9b701664b308037e8fa82ff6bacd9dbc5f5044d4e13a4ca3d71403705314",
+	"internal/provider/framework/intercept.go":                   "6cdebc0da112c79e07cfa385f6fe0734c4ea509e91dfeb9b68549773b83e5c36",
+	"internal/framework/resource_with_model.go":                  "79790f3f7c24ebc858cd33438c32084550f8a8c9d38ad359b6aef8da13a1d216",
+	"internal/framework/with_noop_update.go":                     "28f1f6d511374deab59c204028727870931539aced338cbc350f986057d0e7aa",
+	"internal/service/eventbridgev2/service_package_gen.go":      "859b46e80e7f0ebb82fa1181f3c8ca02d53800184ece6f6bfc216085dce047fe",
+	"internal/service/eventbridgev2/event_bus.go":                "bcac18b09d1ceadab358b22d3ad7cff4434dbac9da800800ddac30bd347ab15a",
+	"internal/service/eventbridgev2/tags_gen.go":                 "7bee044d100ada919b750cf2cde53150cb71bd508b66c325590451ef72ce141f",
+	"internal/service/timestreaminfluxdb/service_package_gen.go": "74b887a61473b4e74a4526ff679f8c4ee55bd3e57a102c0d29029c943160a4bd",
+	"internal/service/timestreaminfluxdb/db_backup.go":           "77d4403105b655b1c33e94dfed328f1490a46738b62aa419473b421f1e18ea68",
+	"internal/service/timestreaminfluxdb/tags_gen.go":            "c4a63ffd79802ad09a8da1bfcebb81f5f12b87a60ff5c2558389910fd8d54ddf",
+}
+
 func matchesSourceFiles(root string, expected map[string]string) bool {
 	for path, digest := range expected {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
@@ -4020,7 +4045,7 @@ func reviewedProviderCheckout(root string) bool {
 	head := exec.Command("git", "rev-parse", "HEAD")
 	head.Dir = root
 	out, err := head.Output()
-	if err != nil || strings.TrimSpace(string(out)) != "37a03ed2ae866e067de31f8288c039ab53e132f1" {
+	if err != nil || !slices.Contains([]string{"37a03ed2ae866e067de31f8288c039ab53e132f1", "1a255867a555566ae80f4af1ccc930e775c941c7"}, strings.TrimSpace(string(out))) {
 		return false
 	}
 	diff := exec.Command("git", "diff", "--no-ext-diff", "--no-textconv", "--quiet", "HEAD", "--", ".")
@@ -4093,7 +4118,7 @@ func sdkListTagFallbackRanges(index *packageIndex) []sourceRange {
 }
 
 // The framework wrapper appends TagsInterceptor only for spec.Tags.Enabled().
-// These two reviewed registrations omit Tags, so its Read implementation is not
+// These reviewed registrations omit Tags, so its Read implementation is not
 // installed. Keep all direct handler/helper calls, including parent-error reads.
 func isReviewedUntaggedListSpec(spec entrypointSpec) bool {
 	if spec.kind != "list_resource" || !spec.tagMetadataOmitted {
@@ -4102,7 +4127,60 @@ func isReviewedUntaggedListSpec(spec entrypointSpec) bool {
 	return (spec.packagePath == providerModulePath+"/internal/service/devopsagent" &&
 		spec.typeName == "aws_devopsagent_asset_file" && spec.factory == "newAssetFileResourceAsListResource") ||
 		(spec.packagePath == providerModulePath+"/internal/service/pinpointsmsvoicev2" &&
-			spec.typeName == "aws_pinpointsmsvoicev2_protect_configuration_association" && spec.factory == "newProtectConfigurationAssociationResourceAsListResource")
+			spec.typeName == "aws_pinpointsmsvoicev2_protect_configuration_association" && spec.factory == "newProtectConfigurationAssociationResourceAsListResource") ||
+		(spec.packagePath == providerModulePath+"/internal/service/ec2" && spec.typeName == "aws_ebs_encryption_by_default" && spec.factory == "newEBSEncryptionByDefaultResourceAsListResource") ||
+		(spec.packagePath == providerModulePath+"/internal/service/efs" && spec.typeName == "aws_efs_mount_target" && spec.factory == "newMountTargetResourceAsListResource")
+}
+
+// Native framework handlers omit their dispatcher. At these exact new
+// registrations, read runs ListTags after a successful non-null read, and
+// update runs UpdateTags before the inner handler when tags change. In
+// particular, ResourceWithModel's no-op Update does not mean no AWS calls.
+func needsFrameworkTagReview(spec entrypointSpec) bool {
+	return spec.kind == "resource" && ((spec.packagePath == providerModulePath+"/internal/service/eventbridgev2" && spec.typeName == "aws_eventbridgev2_event_bus") ||
+		(spec.packagePath == providerModulePath+"/internal/service/timestreaminfluxdb" && spec.typeName == "aws_timestreaminfluxdb_db_backup"))
+}
+
+func verifyFrameworkTagSource(root string, spec entrypointSpec) error {
+	factory := "newEventBusResource"
+	if spec.typeName == "aws_timestreaminfluxdb_db_backup" {
+		factory = "newDBBackupResource"
+	}
+	if spec.factory != factory || !matchesTagProtocol(root) || !reviewedProviderCheckout(root) || !matchesSourceFiles(root, reviewedFrameworkTagState) {
+		return fmt.Errorf("unreviewed framework tag interception for %s %s: refusing an incomplete or permissionless handler summary", spec.kind, spec.typeName)
+	}
+	return nil
+}
+
+func frameworkTagRoots(index *packageIndex, spec entrypointSpec, action string) ([]*ssa.Function, error) {
+	name := ""
+	switch action {
+	case "read":
+		name = "ListTags"
+	case "update":
+		name = "UpdateTags"
+	default:
+		return nil, nil // Create passes tags inline; Delete has no tag hook.
+	}
+	var roots []*ssa.Function
+	for obj := range index.funcDecls {
+		sig, ok := obj.Type().(*types.Signature)
+		if ok && obj.Pkg() != nil && obj.Pkg().Path() == spec.packagePath && obj.Name() == name && receiverName(sig) == "servicePackage" {
+			functions, err := ssaFunctionsForObject(index, obj, name)
+			if err != nil {
+				return nil, err
+			}
+			functions, err = canonicalConcreteSSAFunctionsForObject(functions, obj, name)
+			if err != nil {
+				return nil, err
+			}
+			roots = append(roots, functions...)
+		}
+	}
+	if len(roots) != 1 {
+		return nil, fmt.Errorf("missing or ambiguous framework %s helper for %s", name, spec.typeName)
+	}
+	return roots, nil
 }
 
 func unregisteredListTagInterceptorRanges(index *packageIndex) []sourceRange {

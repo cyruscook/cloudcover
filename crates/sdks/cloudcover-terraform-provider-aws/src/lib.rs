@@ -225,97 +225,177 @@ mod tests {
     };
 
     #[test]
-    fn reviewed_674_list_tags_follow_registration_and_returned_state() -> Result<(), &'static str> {
-        let TerraformProviderAwsMappingsLookup::Supported(mappings) = sdk_method_mappings("6.74.0")
+    fn reviewed_list_tags_follow_registration_and_returned_state() -> Result<(), &'static str> {
+        for version in ["6.74.0", "6.75.0"] {
+            let TerraformProviderAwsMappingsLookup::Supported(mappings) =
+                sdk_method_mappings(version)
+            else {
+                return Err("missing reviewed provider mappings");
+            };
+            let user = mappings
+                .iter()
+                .find(|row| {
+                    row.kind == "list_resource"
+                        && row.type_name == "aws_iam_user"
+                        && row.action == "list"
+                })
+                .ok_or("missing IAM user list mapping")?;
+            assert_eq!(
+                user.api_methods.collect::<Vec<_>>(),
+                [
+                    TerraformProviderAwsApiMethodRef {
+                        service: "iam",
+                        name: "GetUser",
+                    },
+                    TerraformProviderAwsApiMethodRef {
+                        service: "iam",
+                        name: "ListUsers",
+                    },
+                ]
+            );
+            for (type_name, expected) in [
+                (
+                    "aws_devopsagent_asset_file",
+                    &[
+                        "GetAgentSpace",
+                        "GetAsset",
+                        "GetAssetFile",
+                        "ListAssetFiles",
+                    ][..],
+                ),
+                (
+                    "aws_pinpointsmsvoicev2_protect_configuration_association",
+                    &["DescribeConfigurationSets"][..],
+                ),
+            ] {
+                let mapping = mappings
+                    .iter()
+                    .find(|row| {
+                        row.kind == "list_resource"
+                            && row.type_name == type_name
+                            && row.action == "list"
+                    })
+                    .ok_or("missing reviewed untagged list mapping")?;
+                assert_eq!(
+                    mapping
+                        .api_methods
+                        .map(|method| method.name)
+                        .collect::<Vec<_>>(),
+                    expected,
+                    "{type_name}"
+                );
+            }
+            let protect = mappings
+                .iter()
+                .find(|row| {
+                    row.kind == "list_resource"
+                        && row.type_name == "aws_pinpointsmsvoicev2_protect_configuration"
+                        && row.action == "list"
+                })
+                .ok_or("missing tag-enabled protect configuration list")?;
+            assert!(
+                protect
+                    .api_methods
+                    .contains(&TerraformProviderAwsApiMethodRef {
+                        service: "sms-voice",
+                        name: "ListTagsForResource",
+                    })
+            );
+            // Another list type still reads tags from its own service API.
+            let bucket = mappings
+                .iter()
+                .find(|row| {
+                    row.kind == "list_resource"
+                        && row.type_name == "aws_s3_bucket"
+                        && row.action == "list"
+                })
+                .ok_or("missing S3 bucket list mapping")?;
+            assert!(
+                bucket
+                    .api_methods
+                    .contains(&TerraformProviderAwsApiMethodRef {
+                        service: "s3",
+                        name: "GetBucketTagging",
+                    })
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn reviewed_675_wrapper_calls_are_preserved() -> Result<(), &'static str> {
+        let TerraformProviderAwsMappingsLookup::Supported(mappings) = sdk_method_mappings("6.75.0")
         else {
-            return Err("missing v6.74.0 mappings");
+            return Err("missing v6.75.0 mappings");
         };
-        let user = mappings
-            .iter()
-            .find(|row| {
-                row.kind == "list_resource"
-                    && row.type_name == "aws_iam_user"
-                    && row.action == "list"
-            })
-            .ok_or("missing IAM user list mapping")?;
-        assert_eq!(
-            user.api_methods.collect::<Vec<_>>(),
-            [
-                TerraformProviderAwsApiMethodRef {
-                    service: "iam",
-                    name: "GetUser",
-                },
-                TerraformProviderAwsApiMethodRef {
-                    service: "iam",
-                    name: "ListUsers",
-                },
-            ]
-        );
-        for (type_name, expected) in [
+        for (kind, type_name, action, expected) in [
             (
-                "aws_devopsagent_asset_file",
+                "list_resource",
+                "aws_ebs_encryption_by_default",
+                "list",
+                &["GetEbsEncryptionByDefault"][..],
+            ),
+            (
+                "list_resource",
+                "aws_efs_mount_target",
+                "list",
+                &["DescribeMountTargetSecurityGroups", "DescribeMountTargets"][..],
+            ),
+            (
+                "list_resource",
+                "aws_eventbridgev2_event_bus",
+                "list",
+                &["DescribeEventBus", "ListEventBuses", "ListTagsForResource"][..],
+            ),
+            (
+                "list_resource",
+                "aws_timestreaminfluxdb_db_backup",
+                "list",
+                &["GetDbBackup", "ListDbBackups", "ListTagsForResource"][..],
+            ),
+            (
+                "resource",
+                "aws_eventbridgev2_event_bus",
+                "read",
+                &["DescribeEventBus", "ListTagsForResource"][..],
+            ),
+            (
+                "resource",
+                "aws_eventbridgev2_event_bus",
+                "update",
                 &[
-                    "GetAgentSpace",
-                    "GetAsset",
-                    "GetAssetFile",
-                    "ListAssetFiles",
+                    "DescribeEventBus",
+                    "TagResource",
+                    "UntagResource",
+                    "UpdateEventBus",
                 ][..],
             ),
             (
-                "aws_pinpointsmsvoicev2_protect_configuration_association",
-                &["DescribeConfigurationSets"][..],
+                "resource",
+                "aws_timestreaminfluxdb_db_backup",
+                "read",
+                &["GetDbBackup", "ListTagsForResource"][..],
+            ),
+            (
+                "resource",
+                "aws_timestreaminfluxdb_db_backup",
+                "update",
+                &["TagResource", "UntagResource"][..],
             ),
         ] {
             let mapping = mappings
                 .iter()
-                .find(|row| {
-                    row.kind == "list_resource"
-                        && row.type_name == type_name
-                        && row.action == "list"
-                })
-                .ok_or("missing reviewed untagged list mapping")?;
+                .find(|row| row.kind == kind && row.type_name == type_name && row.action == action)
+                .ok_or("missing reviewed entrypoint")?;
             assert_eq!(
                 mapping
                     .api_methods
                     .map(|method| method.name)
                     .collect::<Vec<_>>(),
                 expected,
-                "{type_name}"
+                "{kind} {type_name} {action}"
             );
         }
-        let protect = mappings
-            .iter()
-            .find(|row| {
-                row.kind == "list_resource"
-                    && row.type_name == "aws_pinpointsmsvoicev2_protect_configuration"
-                    && row.action == "list"
-            })
-            .ok_or("missing tag-enabled protect configuration list")?;
-        assert!(
-            protect
-                .api_methods
-                .contains(&TerraformProviderAwsApiMethodRef {
-                    service: "sms-voice",
-                    name: "ListTagsForResource",
-                })
-        );
-        // Another list type still reads tags from its own service API.
-        let bucket = mappings
-            .iter()
-            .find(|row| {
-                row.kind == "list_resource"
-                    && row.type_name == "aws_s3_bucket"
-                    && row.action == "list"
-            })
-            .ok_or("missing S3 bucket list mapping")?;
-        assert!(
-            bucket
-                .api_methods
-                .contains(&TerraformProviderAwsApiMethodRef {
-                    service: "s3",
-                    name: "GetBucketTagging",
-                })
-        );
         Ok(())
     }
 
