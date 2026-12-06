@@ -11,6 +11,9 @@ use cloudcover_core::{
     SdkMethodMapping, TerraformMethodReference,
 };
 use cloudcover_terraform::TerraformLifecycle;
+use cloudcover_terraform_provider_aws::{
+    LifecycleInapplicability, ReviewedLifecycleApplicability, reviewed_lifecycle_applicability,
+};
 
 use crate::error::CliError;
 
@@ -215,6 +218,9 @@ fn build_go_api_methods(path: OsString) -> Result<Vec<ApiMethod>, CliError> {
     Ok(api_methods.into_iter().collect())
 }
 
+type TerraformReferenceKey = (String, String, String);
+type InapplicableLifecycle = (TerraformReferenceKey, &'static LifecycleInapplicability);
+
 fn build_terraform_api_methods(
     path: &OsString,
     lifecycle: &[TerraformLifecycle],
@@ -225,7 +231,7 @@ fn build_terraform_api_methods(
     let sdk = Sdk::new("terraform-provider-aws", Language::Terraform)
         .with_version(analysis.provider_version());
     let resolved_sdk = ResolvedSdk::new(sdk);
-    let mut methods_by_reference = BTreeMap::<(String, String, String), SdkMethodMapping>::new();
+    let mut methods_by_reference = BTreeMap::<TerraformReferenceKey, SdkMethodMapping>::new();
     for mapping in provider
         .sdk_method_mappings(&resolved_sdk)
         .map_err(|error| CliError::Runtime(error.to_string()))?
@@ -237,33 +243,62 @@ fn build_terraform_api_methods(
     }
 
     let mut mapped = Vec::new();
-    let mut missing = BTreeSet::new();
+    let mut inapplicable = Vec::new();
+    let mut missing = BTreeMap::new();
     for method in analysis.methods_for_lifecycle(lifecycle) {
         let key = terraform_method_key(method);
+        match reviewed_lifecycle_applicability(
+            analysis.provider_version(),
+            method.kind(),
+            method.type_name(),
+            method.action(),
+        ) {
+            Some(ReviewedLifecycleApplicability::NotApplicable(evidence)) => {
+                inapplicable.push((key, evidence));
+                continue;
+            }
+            Some(ReviewedLifecycleApplicability::Unverified) => {
+                missing.insert(key, "Terraform lifecycle applicability disagrees with reviewed provider callback evidence");
+                continue;
+            }
+            None => {}
+        }
         if let Some(mapping) = methods_by_reference.get(&key) {
             mapped.push(mapping);
         } else {
-            missing.insert(key);
+            missing.insert(
+                key,
+                "Terraform reference is not mapped by AWS provider data",
+            );
         }
     }
     if !missing.is_empty() {
         let diagnostics = missing
             .into_iter()
-            .map(|(kind, name, action)| {
-                format!(
-                    "Terraform reference is not mapped by AWS provider data: {kind} {name} {action}"
-                )
-            })
+            .map(|((kind, name, action), reason)| format!("{reason}: {kind} {name} {action}"))
             .collect::<Vec<_>>()
             .join("\n");
         return Err(CliError::Runtime(diagnostics));
     }
 
+    report_lifecycle_inapplicability(&inapplicable);
+    if mapped.is_empty() && !inapplicable.is_empty() {
+        return Err(CliError::Runtime("The selected Terraform lifecycle has no applicable provider handlers. A role-policy attachment has no in-place update; use the full lifecycle or explicitly select create/delete for replacement coverage.".to_owned()));
+    }
     let mut api_methods = BTreeSet::new();
     for mapping in mapped {
         api_methods.extend(complete_api_methods(mapping)?.iter().cloned());
     }
     Ok(api_methods.into_iter().collect())
+}
+
+fn report_lifecycle_inapplicability(evidence: &[InapplicableLifecycle]) {
+    for ((kind, name, action), review) in evidence {
+        eprintln!(
+            "Terraform lifecycle not applicable: {kind} {name} {action}. {} Source: {} (sha256 {})",
+            review.reason, review.source, review.source_sha256
+        );
+    }
 }
 
 fn go_method_key(method: &GoMethodReference) -> (String, Option<String>, String) {
