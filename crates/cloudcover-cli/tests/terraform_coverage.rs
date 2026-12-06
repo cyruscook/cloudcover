@@ -16,7 +16,7 @@ impl Root {
             "provider \"registry.terraform.io/hashicorp/aws\" {\n version = \"6.74.0\"\n}\n",
         )?;
         let attachment =
-            json!({"role":"example-role", "policy_arn":"arn:aws:iam::111122223333:policy/example"});
+            json!({"user":"example-user", "policy_arn":"arn:aws:iam::111122223333:policy/example"});
         let validation =
             json!({"certificate_arn":"arn:aws:acm:us-east-1:111122223333:certificate/example"});
         if json_format {
@@ -24,7 +24,7 @@ impl Root {
                 root.0.join("main.tf.json"),
                 serde_json::to_vec(&json!({"resource":{
                     "aws_s3_bucket":{"example":{"bucket":"example-cloudcover-review"}},
-                    "aws_iam_role_policy_attachment":{"example":attachment},
+                    "aws_iam_user_policy_attachment":{"example":attachment},
                     "aws_acm_certificate_validation":{"one":validation,"two":validation}
                 }}))?,
             )?;
@@ -33,8 +33,8 @@ impl Root {
                 root.0.join("main.tf"),
                 r#"
 resource "aws_s3_bucket" "example" { bucket = "example-cloudcover-review" }
-resource "aws_iam_role_policy_attachment" "example" {
-  role = "example-role"
+resource "aws_iam_user_policy_attachment" "example" {
+  user = "example-user"
   policy_arn = "arn:aws:iam::111122223333:policy/example"
 }
 resource "aws_acm_certificate_validation" "one" {
@@ -66,14 +66,14 @@ fn every_selected_missing_terraform_reference_is_reported_once() -> Result<(), B
                         None,
                         vec![
                             "resource aws_acm_certificate_validation update",
-                            "resource aws_iam_role_policy_attachment update",
+                            "resource aws_iam_user_policy_attachment update",
                         ],
                     ),
                     (
                         Some("update"),
                         vec![
                             "resource aws_acm_certificate_validation update",
-                            "resource aws_iam_role_policy_attachment update",
+                            "resource aws_iam_user_policy_attachment update",
                         ],
                     ),
                 ] {
@@ -114,9 +114,9 @@ fn every_selected_missing_terraform_reference_is_reported_once() -> Result<(), B
         );
         let policy: Value = serde_json::from_slice(&output.stdout)?;
         let text = policy.to_string();
-        assert!(text.contains("iam:ListAttachedRolePolicies"));
+        assert!(text.contains("iam:ListAttachedUserPolicies"));
         assert!(text.contains("acm:DescribeCertificate"));
-        assert!(!text.contains("iam:AttachRolePolicy"));
+        assert!(!text.contains("iam:AttachUserPolicy"));
         assert!(!text.contains("s3:CreateBucket"));
         assert!(
             !root.0.join(".terraform").exists(),
