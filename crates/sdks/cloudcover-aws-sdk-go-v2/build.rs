@@ -7,6 +7,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "src/admission.rs"]
+mod admission;
 #[allow(dead_code)]
 #[path = "src/data.rs"]
 mod data;
@@ -58,6 +60,8 @@ struct IndexBuilder {
 fn main() -> BuildResult<()> {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/data.rs");
+    println!("cargo:rerun-if-changed=src/admission.rs");
+    println!("cargo:rerun-if-changed=release-admission.json");
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
     let data_dir = manifest_dir.join("data");
@@ -77,7 +81,17 @@ fn main() -> BuildResult<()> {
     }
 
     let (binary, offsets) = builder.encode(versions.len())?;
-    let generated = generate_code(&builder.strings, &versions, offsets)?;
+    let mut generated = String::from("const ADMISSION_FLOORS: &[(&str, (u64, u64, u64))] = &[\n");
+    for hold in admission::holds()? {
+        let v = data::parse_canonical_version(&hold.from_version)?;
+        writeln!(
+            generated,
+            "    ({:?}, ({}, {}, {})),",
+            hold.package, v.major, v.minor, v.patch
+        )?;
+    }
+    generated.push_str("];\n");
+    generated.push_str(&generate_code(&builder.strings, &versions, offsets)?);
     let out_dir = PathBuf::from(env::var("OUT_DIR")?);
     write_bytes_if_changed(&out_dir.join("sdk_mappings.bin"), &binary)?;
     write_string_if_changed(&out_dir.join("sdk_mappings.rs"), &generated)?;
@@ -149,6 +163,10 @@ fn process_file(
     let mut checkpoint_delta_start = 0;
     let mut previous_version = None;
     for (release_index, release) in file.releases.iter_mut().enumerate() {
+        admission::check(
+            &file.module_path,
+            &data::parse_canonical_version(&release.module_version)?,
+        )?;
         let version = data::validate_and_apply_release(release, &mut state)
             .map_err(|error| -> Box<dyn Error> { error.into() })?;
         if previous_version
@@ -843,5 +861,28 @@ mod tests {
             .to_string(),
             "mapping delta both removes and adds one row"
         );
+    }
+    #[test]
+    fn held_release_never_enters_static_index() {
+        for (service, version) in [
+            ("marketplacereporting", "1.17.0"),
+            ("partnercentralanalytics", "1.0.0"),
+        ] {
+            let module_path = format!("github.com/aws/aws-sdk-go-v2/service/{service}");
+            let mut file = data::SdkDataFile {
+                module_path: module_path.clone(),
+                releases: vec![release(version, vec![], vec![])],
+            };
+            let mut builder = IndexBuilder::default();
+            let mut versions = Vec::new();
+            assert!(
+                process_file(&mut file, &module_path, &mut builder, &mut versions)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("SDK release admission blocked")
+            );
+            assert!(versions.is_empty());
+            assert_eq!(builder.rows, Vec::<EncodedRow>::new());
+        }
     }
 }

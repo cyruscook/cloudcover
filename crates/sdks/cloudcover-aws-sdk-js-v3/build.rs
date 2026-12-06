@@ -93,6 +93,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     use std::{env, fs, path::PathBuf};
 
     println!("cargo:rerun-if-changed=data/mappings.json");
+    println!("cargo:rerun-if-changed=release-admission.json");
     let contents = fs::read_to_string("data/mappings.json")?;
     let generated = generate(&contents)?;
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").ok_or("OUT_DIR is not set")?);
@@ -116,7 +117,17 @@ pub(crate) fn generate(contents: &str) -> Result<String, Box<dyn Error>> {
     {
         return Err("duplicate SDK package identity".into());
     }
-    let mut generated = String::new();
+    let policy: AdmissionPolicy = serde_json::from_str(include_str!("release-admission.json"))?;
+    let holds = policy.validate()?;
+    let mut generated = String::from("const ADMISSION_FLOORS: &[(&str, (u64, u64, u64))] = &[\n");
+    for (package, floor) in &holds {
+        writeln!(
+            generated,
+            "    ({package:?}, ({}, {}, {})),",
+            floor.0, floor.1, floor.2
+        )?;
+    }
+    generated.push_str("];\n");
     let mut modules = Vec::new();
     let mut versions = Vec::new();
     let mut ranges = Vec::new();
@@ -135,6 +146,12 @@ pub(crate) fn generate(contents: &str) -> Result<String, Box<dyn Error>> {
         let mut previous_version = None;
         for release in &package.releases {
             let version = Version::parse(&release.version)?;
+            if holds
+                .get(&package.package)
+                .is_some_and(|floor| &version >= floor)
+            {
+                return Err(format!("SDK release admission blocked: {}@{}; DataSubscription tag authorization requires review; defer the whole release", package.package, release.version).into());
+            }
             if previous_version
                 .as_ref()
                 .is_some_and(|previous| previous >= &version)
@@ -358,4 +375,37 @@ fn option_string(value: Option<&str>) -> String {
 fn string_slice(values: &[&str]) -> String {
     let values = values.iter().map(|value| quoted(value)).collect::<Vec<_>>();
     format!("[{}]", values.join(", "))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AdmissionPolicy {
+    schema_version: u32,
+    holds: Vec<AdmissionHold>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AdmissionHold {
+    package: String,
+    from_version: String,
+    reason: String,
+}
+impl AdmissionPolicy {
+    fn validate(self) -> Result<BTreeMap<String, Version>, Box<dyn Error>> {
+        if self.schema_version != 1 || self.holds.is_empty() {
+            return Err("invalid release admission policy".into());
+        }
+        let mut out = BTreeMap::new();
+        for hold in self.holds {
+            if hold.package.is_empty()
+                || hold.reason.trim().is_empty()
+                || out
+                    .insert(hold.package, Version::parse(&hold.from_version)?)
+                    .is_some()
+            {
+                return Err("invalid release admission hold".into());
+            }
+        }
+        Ok(out)
+    }
 }
