@@ -14,7 +14,7 @@ enum OutputFormat {
     Terraform,
 }
 
-pub(crate) const USAGE: &str = "Usage: cloudcover policy [--language go|terraform|javascript|typescript|python|ruby] [--format json|terraform] [--include-conditional] [--lifecycle <OPERATION[,OPERATION...]>] <PATH>\n\n--lifecycle (Terraform only): select create, read, update, or delete. Repeat the option or separate operations with commas. Defaults to all four.";
+pub(crate) const USAGE: &str = "Usage: cloudcover policy [--language go|terraform|javascript|typescript|python|ruby] [--format json|terraform] [--include-conditional] [--read-only] [--lifecycle <OPERATION[,OPERATION...]>] <PATH>\n\n--lifecycle (Terraform only): select create, read, update, or delete. Repeat the option or separate operations with commas. Defaults to all four.\n\n--read-only (Terraform only): select read handlers; require complete read/list grant classifications and reviewed dependency evidence. Rejects unknown, mutating and unproven conditional authorization; generates no partial policy.";
 
 pub(crate) fn run_main() -> ExitCode {
     match run() {
@@ -58,6 +58,7 @@ fn run_policy(args: &[OsString]) -> Result<(), CliError> {
     let mut format = OutputFormat::Json;
     let mut path = None;
     let mut include_conditional = false;
+    let mut read_only = false;
     let mut lifecycle = Vec::new();
     let mut index = 0;
     while index < args.len() {
@@ -67,6 +68,11 @@ fn run_policy(args: &[OsString]) -> Result<(), CliError> {
         }
         if argument == "--include-conditional" {
             include_conditional = true;
+            index += 1;
+            continue;
+        }
+        if argument == "--read-only" {
+            read_only = true;
             index += 1;
             continue;
         }
@@ -125,20 +131,34 @@ fn run_policy(args: &[OsString]) -> Result<(), CliError> {
         index += 1;
     }
 
-    if !lifecycle.is_empty() && language != Language::Terraform {
-        return Err(CliError::Usage(
-            "--lifecycle requires --language terraform".to_owned(),
-        ));
-    }
+    validate_lifecycle(language, read_only, &mut lifecycle)?;
     let lifecycle = if lifecycle.is_empty() {
         &TerraformLifecycle::ALL
     } else {
         lifecycle.as_slice()
     };
     let path = path.ok_or_else(|| CliError::Usage("missing path".to_owned()))?;
+    emit_policy(
+        format,
+        path,
+        language,
+        include_conditional,
+        lifecycle,
+        read_only,
+    )
+}
+
+fn emit_policy(
+    format: OutputFormat,
+    path: OsString,
+    language: Language,
+    include_conditional: bool,
+    lifecycle: &[TerraformLifecycle],
+    read_only: bool,
+) -> Result<(), CliError> {
     match format {
         OutputFormat::Json => {
-            let policy = build_policy(path, language, include_conditional, lifecycle)?;
+            let policy = build_policy(path, language, include_conditional, lifecycle, read_only)?;
             let stdout = serde_json::to_string_pretty(&policy).map_err(|error| {
                 CliError::Runtime(format!("failed to encode policy JSON: {error}"))
             })?;
@@ -147,9 +167,40 @@ fn run_policy(args: &[OsString]) -> Result<(), CliError> {
         OutputFormat::Terraform => {
             println!(
                 "{}",
-                build_terraform_policy(path, language, include_conditional, lifecycle)?
+                build_terraform_policy(path, language, include_conditional, lifecycle, read_only)?
             );
         }
+    }
+    Ok(())
+}
+
+fn validate_lifecycle(
+    language: Language,
+    read_only: bool,
+    lifecycle: &mut Vec<TerraformLifecycle>,
+) -> Result<(), CliError> {
+    if read_only {
+        if language != Language::Terraform {
+            return Err(CliError::Usage(
+                "--read-only requires --language terraform".to_owned(),
+            ));
+        }
+        if lifecycle
+            .iter()
+            .any(|operation| *operation != TerraformLifecycle::Read)
+        {
+            return Err(CliError::Usage(
+                "--read-only permits only --lifecycle read".to_owned(),
+            ));
+        }
+        if lifecycle.is_empty() {
+            lifecycle.push(TerraformLifecycle::Read);
+        }
+    }
+    if !lifecycle.is_empty() && language != Language::Terraform {
+        return Err(CliError::Usage(
+            "--lifecycle requires --language terraform".to_owned(),
+        ));
     }
     Ok(())
 }

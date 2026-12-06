@@ -15,6 +15,7 @@ mod authorization_evidence;
 mod authorization_supplement;
 mod global_scope_preservation;
 mod passrole_preservation;
+mod read_only_metadata;
 
 type BuildResult<T> = Result<T, Box<dyn Error>>;
 
@@ -153,6 +154,7 @@ struct SdkMappingRow {
 }
 
 struct GeneratedRows {
+    strict_read_metadata: String,
     privileged_dispositions: String,
     global_scope_dispositions: String,
     actions: Vec<ActionRow>,
@@ -210,6 +212,7 @@ fn validate_manifest(manifest: &Manifest, contents: &[u8]) -> BuildResult<()> {
 
 fn main() -> BuildResult<()> {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=read_only_metadata.rs");
     println!("cargo:rerun-if-changed=data/sar/catalog.json");
     println!("cargo:rerun-if-changed=data/sar/manifest.json");
     println!("cargo:rerun-if-changed=authorization_supplement.rs");
@@ -291,6 +294,7 @@ fn collect_rows() -> BuildResult<GeneratedRows> {
     }
 
     Ok(GeneratedRows {
+        strict_read_metadata: read_only_metadata::generate(&contents)?,
         privileged_dispositions: passrole_preservation::generate(&contents)?,
         global_scope_dispositions: global_scope_preservation::generate(&contents)?,
         actions,
@@ -616,6 +620,7 @@ fn generate_code(rows: &GeneratedRows) -> Result<String, fmt::Error> {
     write_permission_details(&mut generated, &rows.actions)?;
     write_operations(&mut generated, &rows.operations)?;
     write_sdk_method_mappings(&mut generated, &rows.sdk_mappings)?;
+    generated.push_str(&rows.strict_read_metadata);
     generated.push_str(&rows.privileged_dispositions);
     generated.push_str(&rows.global_scope_dispositions);
 

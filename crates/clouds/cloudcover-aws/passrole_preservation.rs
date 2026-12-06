@@ -58,7 +58,7 @@ fn context_review() -> BuildResult<Review> {
 // A Value parser normally discards duplicate object keys. That must not let
 // ambiguous raw Context JSON impersonate an exact historical closure. This
 // additional check is used only by the four-operation context boundary.
-fn context_catalog(contents: &[u8]) -> BuildResult<Value> {
+pub(super) fn context_catalog(contents: &[u8]) -> BuildResult<Value> {
     struct Unique(Value);
     struct Visitor;
     impl<'de> serde::de::Visitor<'de> for Visitor {
