@@ -236,18 +236,32 @@ fn build_terraform_api_methods(
         methods_by_reference.insert(terraform_method_key(terraform_method), mapping);
     }
 
-    let mut api_methods = BTreeSet::new();
+    let mut mapped = Vec::new();
+    let mut missing = BTreeSet::new();
     for method in analysis.methods_for_lifecycle(lifecycle) {
         let key = terraform_method_key(method);
-        let Some(mapped_methods) = methods_by_reference.get(&key) else {
-            return Err(CliError::Runtime(format!(
-                "Terraform reference is not mapped by AWS provider data: {} {} {}",
-                method.kind(),
-                method.type_name(),
-                method.action()
-            )));
-        };
-        api_methods.extend(complete_api_methods(mapped_methods)?.iter().cloned());
+        if let Some(mapping) = methods_by_reference.get(&key) {
+            mapped.push(mapping);
+        } else {
+            missing.insert(key);
+        }
+    }
+    if !missing.is_empty() {
+        let diagnostics = missing
+            .into_iter()
+            .map(|(kind, name, action)| {
+                format!(
+                    "Terraform reference is not mapped by AWS provider data: {kind} {name} {action}"
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Err(CliError::Runtime(diagnostics));
+    }
+
+    let mut api_methods = BTreeSet::new();
+    for mapping in mapped {
+        api_methods.extend(complete_api_methods(mapping)?.iter().cloned());
     }
     Ok(api_methods.into_iter().collect())
 }
