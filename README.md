@@ -1,8 +1,8 @@
 # CloudCover
 
-CloudCover takes your source code (Lambdas, CDK, IaC...) and outputs the exact least-privilege AWS IAM policy required.
+CloudCover analyzes supported cloud SDK calls and Terraform provider entrypoints to generate AWS IAM policy templates.
 
-In paticular, for Terraform IaC, because no plan, apply, or state file is required, you will know the exact IAM policy you need before you've even touched a live AWS account. No more asking your admin to add that one missing action to the permission set.
+Terraform analysis uses local configuration and bundled provider mappings without running a plan or apply. Review resource placeholders, conditional requirements and downstream coverage diagnostics before using the output; it does not prove the exact permissions needed for a particular plan.
 
 ## Installation
 
