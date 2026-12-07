@@ -14,7 +14,7 @@ enum OutputFormat {
     Terraform,
 }
 
-pub(crate) const USAGE: &str = "Usage: cloudcover policy [--language go|terraform|javascript|typescript|python|ruby] [--format json|terraform] [--include-conditional] [--lifecycle <OPERATION[,OPERATION...]>] <PATH>\n\n--lifecycle (Terraform only): select create, read, update, or delete. Repeat the option or separate operations with commas. Defaults to all four.";
+pub(crate) const USAGE: &str = "Usage: cloudcover policy [--language go|terraform|javascript|typescript|python|ruby] [--format json|terraform] [--include-conditional] [--lifecycle <OPERATION[,OPERATION...]>] <PATH>\n\n--lifecycle (Terraform only): select create, read, update, or delete. Repeat the option or separate operations with commas. Defaults to all four.\n\ncloudcover --version: show the CLI version, available source revision and newest supported bundled provider data.";
 
 pub(crate) fn run_main() -> ExitCode {
     match run() {
@@ -42,6 +42,15 @@ fn run() -> Result<(), CliError> {
     match args.next() {
         None => Err(CliError::Usage("missing command".to_owned())),
         Some(command) if is_help_flag(&command) => Err(CliError::Help),
+        Some(command) if command == "--version" => {
+            if args.next().is_some() {
+                return Err(CliError::Usage(
+                    "--version does not accept other arguments".to_owned(),
+                ));
+            }
+            println!("{}", crate::version::text());
+            Ok(())
+        }
         Some(command) if command == "policy" => run_policy(&args.collect::<Vec<_>>()),
         Some(command) => Err(CliError::Usage(format!(
             "unsupported command: {}",
