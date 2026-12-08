@@ -11,6 +11,17 @@ import metadata_contracts
 from metadata_contracts import apply, version, digest
 
 class Contracts(unittest.TestCase):
+    def test_terraform_restore_and_withheld_version_are_rejected(self):
+        for service in ('timestream-influxdb', 'TimestreamInfluxDB', 'unrecognized'):
+            for name in ('RestoreFromDbBackup', 'restorefromdbbackup'):
+                release = dict(remove=[], upsert=[['resource', 'aws_example', 'create', [['s3', 'GetObject'], [service, name]]]])
+                with self.assertRaisesRegex(ValueError, 'withheld Terraform restore'):
+                    metadata_contracts.validate_terraform_authorization('6.76.0', release)
+        for release in (dict(remove=[], upsert=[]), dict(unsupported_reason='aws_sdk_go_v1', remove=[], upsert=[])):
+            with self.assertRaisesRegex(ValueError, '6.75.0 snapshot is withheld'):
+                metadata_contracts.validate_terraform_authorization('6.75.0', release)
+        metadata_contracts.validate_terraform_authorization('6.74.0', dict(remove=[], upsert=[['resource', 'aws_s3_bucket', 'read', [['s3', 'GetObject']]]]))
+
     def test_exact_versions(self):
         for raw in ['1.2', '01.2.3', '1.2.3+build', 'v1.2.3', '1.2.3-beta']:
             with self.assertRaises(ValueError): version(raw)
