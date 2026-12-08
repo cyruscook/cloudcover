@@ -5,6 +5,8 @@ import hashlib
 import json
 import pathlib
 import re
+import tarfile
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SDK_ROOT = ROOT / 'crates/sdks'
@@ -83,6 +85,19 @@ def apply(release, state, javascript=False, allow_empty=False):
     for key in keys: del state[key]
     state.update(additions)
 
+def admission_floors(directory):
+    if directory.name not in ('cloudcover-aws-sdk-go-v2', 'cloudcover-aws-sdk-js-v3'):
+        return {}
+    policy = json.loads((directory / 'release-admission.json').read_bytes())
+    if set(policy) != {'schema_version', 'holds'} or policy['schema_version'] != 1 or not isinstance(policy['holds'], list) or not policy['holds']:
+        raise ValueError('invalid release admission policy')
+    floors = {}
+    for hold in policy['holds']:
+        if set(hold) != {'package', 'from_version', 'reason'} or not isinstance(hold['package'], str) or not hold['package'] or hold['package'] in floors or not isinstance(hold['reason'], str) or not hold['reason'].strip():
+            raise ValueError('invalid release admission hold')
+        floors[hold['package']] = version(hold['from_version'])
+    return floors
+
 def manifest(directory):
     javascript = directory.name.endswith('js-v3')
     terraform = 'terraform' in directory.name
@@ -95,6 +110,7 @@ def manifest(directory):
         groups = [('terraform-provider-aws', sorted(docs, key=lambda d: version(d['provider_version'])))]
     else:
         groups = [(d['module_path'], d['releases']) for d in docs]
+    floors = admission_floors(directory)
     identities = set(); release_count = 0; snapshots = set(); stream = hashlib.sha256(); no_calls = 0; unique_rows = set(); api_lists = set()
     for identity, releases in groups:
         if not identity or identity in identities or not releases: raise ValueError('duplicate/empty SDK identity or history')
@@ -103,6 +119,8 @@ def manifest(directory):
             raw = release.get('version', release.get('module_version', release.get('provider_version')))
             current = version(raw)
             if terraform: validate_terraform_authorization(raw, release)
+            if identity in floors and current >= floors[identity]:
+                raise ValueError(f'SDK release admission blocked: {identity}@{raw}; defer the whole release')
             if previous is not None and previous >= current: raise ValueError('versions must increase strictly')
             previous = current; release_count += 1
             unsupported = release.get('unsupported_reason')
@@ -121,7 +139,7 @@ def manifest(directory):
             snapshots.add(snapshot_hash)
             stream.update((json.dumps([identity, raw, status, snapshot_hash], separators=(',', ':'))+'\n').encode())
     sources = {p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
-    extractor_files = sorted([p for p in (directory/'generator').rglob('*') if p.is_file() and 'node_modules' not in p.parts] + list((directory/'src/bin').glob('*.rs')) + ([directory/'src/data.rs'] if (directory/'src/data.rs').exists() else []))
+    extractor_files = sorted([p for p in (directory/'generator').rglob('*') if p.is_file() and 'node_modules' not in p.parts] + list((directory/'src/bin').glob('*.rs')) + [directory/p for p in ('src/data.rs', 'src/admission.rs', 'release-admission.json') if (directory/p).exists()])
     extractors = {p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in extractor_files}
     return {'schema_version': 1, 'sdk_identity': directory.name, 'sources': sources,
         'extractor_sources': extractors, 'source_identity': 'legacy: exact upstream release names retained in histories',
@@ -133,8 +151,53 @@ def manifest(directory):
         'known_no_call_memberships': no_calls,
         'dependency_artifact_digests': {}}
 
+def validate_package_archive(path):
+    """Read-only check of the actual raw-data carrier; never extract tar paths."""
+    with tarfile.open(path) as archive:
+        members = archive.getmembers()
+        names = [m.name for m in members]
+        if len(names) != len(set(names)) or not names:
+            raise ValueError('empty or ambiguous package archive')
+        roots = {pathlib.PurePosixPath(name).parts[0] for name in names}
+        if len(roots) != 1:
+            raise ValueError('package archive must have one root')
+        root = roots.pop()
+        files = {}
+        for member in members:
+            name = pathlib.PurePosixPath(member.name)
+            if member.name != name.as_posix() or '..' in name.parts or name.is_absolute() or not member.isfile():
+                raise ValueError('invalid package archive member')
+            relative = name.relative_to(root).as_posix()
+            files[relative] = archive.extractfile(member).read()
+        recorded = json.loads(files['metadata-manifest.json'])
+        sdk = recorded['sdk_identity']
+        if sdk not in ('cloudcover-aws-sdk-go-v2', 'cloudcover-aws-sdk-js-v3') or not root.startswith(sdk + '-'):
+            raise ValueError('unsupported SDK package archive')
+        # Archive policy is not authority: bind it to this reviewed source tree.
+        if files['release-admission.json'] != (SDK_ROOT / sdk / 'release-admission.json').read_bytes():
+            raise ValueError('package admission policy differs from reviewed source')
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = pathlib.Path(temporary) / sdk
+            (directory / 'data').mkdir(parents=True)
+            (directory / 'release-admission.json').write_bytes(files['release-admission.json'])
+            for name, contents in files.items():
+                relative = pathlib.PurePosixPath(name)
+                if relative.parts[0] == 'data':
+                    if len(relative.parts) != 2 or relative.suffix != '.json':
+                        raise ValueError('unexpected raw SDK data carrier')
+                    (directory / name).write_bytes(contents)
+            actual = manifest(directory)
+            for field in ('sources', 'release_count', 'release_snapshot_index_sha256'):
+                if actual[field] != recorded[field]:
+                    raise ValueError(f'package raw-data manifest mismatch: {field}')
+    return sdk
+
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument('--write', action='store_true'); args = parser.parse_args()
+    parser = argparse.ArgumentParser(); parser.add_argument('--write', action='store_true'); parser.add_argument('--package-archive', type=pathlib.Path); args = parser.parse_args()
+    if args.package_archive:
+        if args.write: parser.error('--package-archive is read-only')
+        print(f'{validate_package_archive(args.package_archive)}: packaged raw SDK data admitted')
+        return
     results = {d.name: manifest(d) for d in sorted(SDK_ROOT.iterdir()) if (d/'data').is_dir()}
     tf = results['cloudcover-terraform-provider-aws']
     tf['dependency_artifact_digests'] = {key: digest(value['sources']) for key, value in results.items() if 'go-v' in key}

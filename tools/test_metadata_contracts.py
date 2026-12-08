@@ -138,3 +138,72 @@ class ManifestPortability(unittest.TestCase):
             paths[0].write_bytes(original[0].replace(b'\n', b'\r\n'))
             with self.assertRaisesRegex(SystemExit, 'manifest is stale'):
                 run()
+
+class ReleaseAdmission(unittest.TestCase):
+    def make_sdk(self, root, sdk, package, raw):
+        directory = pathlib.Path(root) / sdk
+        (directory / 'data').mkdir(parents=True)
+        policy = (metadata_contracts.SDK_ROOT / sdk / 'release-admission.json').read_bytes()
+        (directory / 'release-admission.json').write_bytes(policy)
+        if sdk.endswith('js-v3'):
+            name = 'mappings.json'
+            doc = {'schema_version':2, 'packages':[{'package':package, 'releases':[{'version':raw, 'remove':[], 'upsert':[]}]}]}
+        else:
+            name = 'fixture.json'
+            doc = {'module_path':package, 'releases':[{'module_version':raw, 'remove':[], 'upsert':[]}]}
+        (directory / 'data' / name).write_text(json.dumps(doc))
+        return directory
+
+    def test_whole_release_holds_even_when_no_tag_rows_exist(self):
+        for sdk, package, old, held in [
+            ('cloudcover-aws-sdk-go-v2', 'github.com/aws/aws-sdk-go-v2/service/marketplacereporting', '1.16.0', '1.17.0'),
+            ('cloudcover-aws-sdk-go-v2', 'github.com/aws/aws-sdk-go-v2/service/partnercentralanalytics', None, '1.0.0'),
+            ('cloudcover-aws-sdk-js-v3', '@aws-sdk/client-marketplace-reporting', '3.1184.0', '3.1185.0'),
+            ('cloudcover-aws-sdk-js-v3', '@aws-sdk/client-partnercentral-analytics', None, '3.1185.0'),
+        ]:
+            for raw in [held, '99.0.0']:
+                with self.subTest(package=package, raw=raw), tempfile.TemporaryDirectory() as root:
+                    d = self.make_sdk(root, sdk, package, raw)
+                    with self.assertRaisesRegex(ValueError, 'SDK release admission blocked'):
+                        metadata_contracts.manifest(d)
+            if old:
+                with tempfile.TemporaryDirectory() as root:
+                    d = self.make_sdk(root, sdk, package, old)
+                    self.assertEqual(metadata_contracts.manifest(d)['release_count'], 1)
+
+    def test_actual_carrier_validation_binds_policy_and_raw_manifest(self):
+        import tarfile
+        import hashlib
+        for sdk, package, old, held in [
+            ('cloudcover-aws-sdk-go-v2', 'github.com/aws/aws-sdk-go-v2/service/marketplacereporting', '1.16.0', '1.17.0'),
+            ('cloudcover-aws-sdk-js-v3', '@aws-sdk/client-marketplace-reporting', '3.1184.0', '3.1185.0'),
+        ]:
+            with self.subTest(sdk=sdk), tempfile.TemporaryDirectory() as root:
+                d = self.make_sdk(root, sdk, package, old)
+                recorded = metadata_contracts.manifest(d)
+                (d / 'metadata-manifest.json').write_text(json.dumps(recorded))
+                archive_path = pathlib.Path(root) / 'fixture.crate'
+                def archive():
+                    with tarfile.open(archive_path, 'w:gz') as archive:
+                        for f in d.rglob('*'):
+                            if f.is_file(): archive.add(f, arcname=f'{sdk}-0.0.0/{f.relative_to(d).as_posix()}')
+                archive()
+                self.assertEqual(metadata_contracts.validate_package_archive(archive_path), sdk)
+                raw_path = next((d / 'data').glob('*.json'))
+                raw_path.write_text(raw_path.read_text().replace(old, held))
+                # Even a repaired source digest cannot admit an empty held release.
+                recorded['sources'][raw_path.relative_to(d).as_posix()] = hashlib.sha256(raw_path.read_bytes()).hexdigest()
+                (d / 'metadata-manifest.json').write_text(json.dumps(recorded))
+                archive()
+                with self.assertRaisesRegex(ValueError, 'SDK release admission blocked'):
+                    metadata_contracts.validate_package_archive(archive_path)
+                (d / 'release-admission.json').write_text('{"schema_version":1,"holds":[]}')
+                archive()
+                with self.assertRaisesRegex(ValueError, 'differs from reviewed source'):
+                    metadata_contracts.validate_package_archive(archive_path)
+
+    def test_bot_publication_paths_cannot_lift_admission(self):
+        import validate_generated_publication as publication
+        for branch, sdk in [('automation/aws-sdk-go-v2-data', 'cloudcover-aws-sdk-go-v2'),
+                            ('automation/aws-sdk-js-v3-data', 'cloudcover-aws-sdk-js-v3')]:
+            self.assertFalse(publication.allowed(branch, f'crates/sdks/{sdk}/release-admission.json'))
