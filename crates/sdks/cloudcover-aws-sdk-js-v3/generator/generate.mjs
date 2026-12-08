@@ -10,6 +10,8 @@ import { dirname, resolve } from "node:path";
 import { inspectFiles, compareMappings } from "./mappings.mjs";
 import { openSourceRepository } from "./source-repository.mjs";
 
+import { assertAdmitted } from "./admission.mjs";
+
 const REGISTRY = "https://registry.npmjs.org";
 
 function usage() {
@@ -207,6 +209,8 @@ async function run() {
       process.stderr.write(`selected ${requested.size} exact npm package releases\n`);
     }
     const packages = [...requested.values()].sort(comparePackageVersions);
+    // Reject the entire selection before inspection, latest-mode skipping or writes.
+    for (const item of packages) assertAdmitted(item);
     const histories = [];
     let releaseCount = 0;
     const byPackage = Map.groupBy(packages, (item) => item.package);

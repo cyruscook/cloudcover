@@ -102,6 +102,12 @@ impl IntoIterator for &AwsSdkJsV3Mappings {
 #[must_use]
 #[inline]
 pub fn service_method_mappings(package: &str, version: &str) -> Option<AwsSdkJsV3Mappings> {
+    if ADMISSION_FLOORS
+        .iter()
+        .any(|(p, floor)| *p == package && version_numbers(version).is_none_or(|v| v >= *floor))
+    {
+        return None;
+    }
     let range = MODULE_VERSION_RANGES
         .binary_search_by(|(candidate, _, _)| candidate.cmp(&package))
         .ok()?;

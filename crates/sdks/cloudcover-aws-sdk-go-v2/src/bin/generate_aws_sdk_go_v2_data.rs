@@ -15,6 +15,8 @@ use semver::Version;
 use serde::Deserialize;
 use tempfile::NamedTempFile;
 
+#[path = "../admission.rs"]
+mod admission;
 #[path = "../data.rs"]
 mod data;
 
@@ -137,6 +139,10 @@ fn run() -> GeneratorResult<()> {
     ensure_command_available("git")?;
     ensure_command_available("go")?;
     let selected = select_releases(&args)?;
+    // Preflight every selected release before analyzing or writing any service.
+    for release in &selected {
+        admission::check(&release.module_path, &release.version)?;
+    }
     let existing = load_existing(&args.output_dir)?;
     let mut releases_by_service = BTreeMap::<String, BTreeSet<ServiceRelease>>::new();
     for release in selected {
@@ -330,6 +336,7 @@ fn load_existing(output_dir: &Path) -> GeneratorResult<ExistingServices> {
                     return Err(format!("{}: wrong module path", version_path.display()).into());
                 }
                 let version = data::parse_canonical_version(&file.module_version)?;
+                admission::check(&module_path, &version)?;
                 target.releases.insert(
                     version,
                     ExistingRelease::Delta(SdkDataRelease {
@@ -613,6 +620,12 @@ fn remove_extracted_service(service_dir: &Path) -> GeneratorResult<()> {
 }
 
 fn persist_data_file(output_dir: &Path, service: &str, file: &SdkDataFile) -> GeneratorResult<()> {
+    for release in &file.releases {
+        admission::check(
+            &file.module_path,
+            &data::parse_canonical_version(&release.module_version)?,
+        )?;
+    }
     let path = output_dir.join(format!("{service}.json"));
     let mut temporary = NamedTempFile::new_in(output_dir)?;
     serde_json::to_writer_pretty(temporary.as_file_mut(), file)?;
