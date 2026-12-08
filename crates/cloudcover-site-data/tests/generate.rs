@@ -38,7 +38,12 @@ fn read_json(path: &Path) -> Result<Value, Box<dyn Error>> {
 fn generated_catalogs_are_consistent() -> Result<(), Box<dyn Error>> {
     let temporary_directory = tempfile::tempdir()?;
     let output = temporary_directory.path().join("data");
+    // Replacing old generated artifacts must remove a previously exposed
+    // withheld version, rather than leave a reachable stale flattened file.
+    fs::create_dir_all(output.join("terraform/versions"))?;
+    fs::write(output.join("terraform/versions/6.75.0.json"), "stale")?;
     generate(&output)?;
+    assert!(!output.join("terraform/versions/6.75.0.json").exists());
 
     let api = read_json(&output.join("api.json"))?;
     assert_eq!(field(&api, "schema_version")?.as_u64(), Some(2));
@@ -149,6 +154,7 @@ fn generated_catalogs_are_consistent() -> Result<(), Box<dyn Error>> {
     assert!(versions.windows(2).all(|window| window[0] != window[1]));
     let latest = string_value(field(&terraform_index, "latest")?, "Terraform latest")?;
     assert_eq!(versions.last(), Some(&latest));
+    assert!(!versions.iter().any(|version| version == "6.75.0"));
 
     let terraform_rows_document = read_json(&output.join("terraform/rows.json"))?;
     assert_eq!(

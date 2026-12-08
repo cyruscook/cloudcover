@@ -853,68 +853,170 @@ fn rejects_unknown_api_method() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn terraform_674_user_list_reaches_both_policy_renderers_without_unrelated_tags()
+fn explicit_restore_api_templates_keep_their_independent_contract() -> Result<(), Box<dyn Error>> {
+    // These APIs receive explicit operation lists, not Terraform source. This
+    // verifies compatibility, not request applicability or a reviewed IAM grant.
+    let provider = AwsProvider::new();
+    for methods in [
+        vec![ApiMethod::new("timestream-influxdb", "RestoreFromDbBackup")],
+        vec![
+            ApiMethod::new("s3", "GetObject"),
+            ApiMethod::new("timestream-influxdb", "RestoreFromDbBackup"),
+        ],
+    ] {
+        for conditional in [false, true] {
+            let json = provider.review_permissions_policy(&methods, conditional)?;
+            assert_eq!(json.policy, provider.permissions_policy(&methods)?);
+            let statements = json.policy["Statement"].as_array().ok_or("no statements")?;
+            assert!(
+                statements
+                    .iter()
+                    .any(|statement| statement["Action"]
+                        .as_array()
+                        .is_some_and(|actions| actions.iter().any(|action| action.as_str()
+                            == Some("timestream-influxdb:RestoreFromDbBackup"))))
+            );
+            let hcl = provider.review_permissions_policy_hcl(&methods, conditional)?;
+            assert_eq!(hcl.policy, provider.permissions_policy_hcl(&methods)?);
+            let body: hcl::Body = hcl::from_str(&hcl.policy)?;
+            let again: hcl::Body = hcl::from_str(&hcl::format::to_string(&body)?)?;
+            assert_eq!(body, again);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn withheld_terraform_release_cannot_supply_flattenable_public_mappings() {
+    let provider = AwsProvider::new();
+    assert!(
+        !provider
+            .list_sdks()
+            .iter()
+            .any(|sdk| sdk.language() == Language::Terraform && sdk.version() == Some("6.75.0"))
+    );
+    let sdk = ResolvedSdk::new(
+        Sdk::new("terraform-provider-aws", Language::Terraform).with_version("6.75.0"),
+    );
+    assert!(
+        matches!(provider.sdk_method_mappings(&sdk), Err(AwsError::UnsupportedSdkVersion { name, version }) if name == "terraform-provider-aws" && version == "6.75.0")
+    );
+}
+
+#[test]
+fn published_terraform_api_evidence_has_no_indirect_restore_grant() -> Result<(), Box<dyn Error>> {
+    use cloudcover_terraform_provider_aws::{
+        TerraformProviderAwsMappingsLookup, provider_versions, sdk_method_mappings,
+    };
+    let provider = AwsProvider::new();
+    let mut raw = std::collections::BTreeSet::new();
+    for version in provider_versions() {
+        if let TerraformProviderAwsMappingsLookup::Supported(rows) = sdk_method_mappings(version) {
+            for row in rows {
+                for api in row.api_methods {
+                    raw.insert((api.service, api.name));
+                }
+            }
+        }
+    }
+    let mut reviewed = 0;
+    for (service, operation) in raw {
+        let Ok(method) = provider.resolve_client_operation(service, operation) else {
+            continue;
+        };
+        for conditional in [false, true] {
+            // Unresolved/held authorization remains an error. Successful
+            // carrier/FAS policies must not acquire restore via another API.
+            let Ok(json) =
+                provider.review_permissions_policy(std::slice::from_ref(&method), conditional)
+            else {
+                continue;
+            };
+            assert!(
+                !json.policy.to_string().contains("RestoreFromDbBackup"),
+                "{service}:{operation}"
+            );
+            let hcl = provider
+                .review_permissions_policy_hcl(std::slice::from_ref(&method), conditional)?;
+            assert!(
+                !hcl.policy.contains("RestoreFromDbBackup"),
+                "{service}:{operation}"
+            );
+            reviewed += 1;
+        }
+    }
+    assert!(
+        reviewed > 1000,
+        "insufficient public evidence checked: {reviewed}"
+    );
+    Ok(())
+}
+
+#[test]
+fn terraform_reviewed_user_lists_reach_both_policy_renderers_without_unrelated_tags()
 -> Result<(), Box<dyn Error>> {
     let provider = AwsProvider::new();
-    let mappings = provider.sdk_method_mappings(&ResolvedSdk::new(
-        Sdk::new("terraform-provider-aws", Language::Terraform).with_version("6.74.0"),
-    ))?;
-    let reference = MethodReference::Terraform(TerraformMethodReference::new(
-        "list_resource",
-        "aws_iam_user",
-        "list",
-    ));
-    let mapping = mappings
-        .iter()
-        .find(|row| row.method() == &reference)
-        .ok_or("missing IAM user list entrypoint")?;
-    let expected = [
-        ApiMethod::new("iam", "GetUser"),
-        ApiMethod::new("iam", "ListUsers"),
-    ];
-    assert_eq!(mapping.api_methods(), expected);
-    for include in [false, true] {
-        let json = provider.review_permissions_policy(mapping.api_methods(), include)?;
-        assert_eq!(
-            json.conditional_permissions,
-            Vec::<cloudcover_aws::ConditionalPermission>::new()
-        );
-        let mut actions = json.policy["Statement"]
-            .as_array()
-            .ok_or("missing statements")?
+    for version in ["6.74.0"] {
+        let mappings = provider.sdk_method_mappings(&ResolvedSdk::new(
+            Sdk::new("terraform-provider-aws", Language::Terraform).with_version(version),
+        ))?;
+        let reference = MethodReference::Terraform(TerraformMethodReference::new(
+            "list_resource",
+            "aws_iam_user",
+            "list",
+        ));
+        let mapping = mappings
             .iter()
-            .flat_map(|statement| statement["Action"].as_array().into_iter().flatten())
-            .map(|action| action.as_str().ok_or("non-string action"))
-            .collect::<Result<Vec<_>, _>>()?;
-        actions.sort_unstable();
-        assert_eq!(actions, ["iam:GetUser", "iam:ListUsers"]);
-        assert_eq!(
-            provider.permissions_policy(mapping.api_methods())?,
-            json.policy
-        );
-        let hcl = provider.review_permissions_policy_hcl(mapping.api_methods(), include)?;
-        assert_eq!(
-            hcl.conditional_permissions,
-            Vec::<cloudcover_aws::ConditionalPermission>::new()
-        );
-        assert_eq!(hcl.policy, provider.permissions_policy_hcl(&expected)?);
-        let body: hcl::Body = hcl::from_str(&hcl.policy)?;
-        let round_trip: hcl::Body = hcl::from_str(&hcl::format::to_string(&body)?)?;
-        assert_eq!(body, round_trip);
+            .find(|row| row.method() == &reference)
+            .ok_or("missing IAM user list entrypoint")?;
+        let expected = [
+            ApiMethod::new("iam", "GetUser"),
+            ApiMethod::new("iam", "ListUsers"),
+        ];
+        assert_eq!(mapping.api_methods(), expected);
+        for include in [false, true] {
+            let json = provider.review_permissions_policy(mapping.api_methods(), include)?;
+            assert_eq!(
+                json.conditional_permissions,
+                Vec::<cloudcover_aws::ConditionalPermission>::new()
+            );
+            let mut actions = json.policy["Statement"]
+                .as_array()
+                .ok_or("missing statements")?
+                .iter()
+                .flat_map(|statement| statement["Action"].as_array().into_iter().flatten())
+                .map(|action| action.as_str().ok_or("non-string action"))
+                .collect::<Result<Vec<_>, _>>()?;
+            actions.sort_unstable();
+            assert_eq!(actions, ["iam:GetUser", "iam:ListUsers"]);
+            assert_eq!(
+                provider.permissions_policy(mapping.api_methods())?,
+                json.policy
+            );
+            let hcl = provider.review_permissions_policy_hcl(mapping.api_methods(), include)?;
+            assert_eq!(
+                hcl.conditional_permissions,
+                Vec::<cloudcover_aws::ConditionalPermission>::new()
+            );
+            assert_eq!(hcl.policy, provider.permissions_policy_hcl(&expected)?);
+            let body: hcl::Body = hcl::from_str(&hcl.policy)?;
+            let round_trip: hcl::Body = hcl::from_str(&hcl::format::to_string(&body)?)?;
+            assert_eq!(body, round_trip);
+        }
+        // An SDK mapping correction must not permit partial policy output when a
+        // mixed request also contains an operation with unknown authorization.
+        let mut mixed = mapping.api_methods().to_vec();
+        mixed.push(ApiMethod::new("iam", "UnreviewedOperation"));
+        for include in [false, true] {
+            assert!(provider.review_permissions_policy(&mixed, include).is_err());
+            assert!(
+                provider
+                    .review_permissions_policy_hcl(&mixed, include)
+                    .is_err()
+            );
+        }
+        assert!(provider.permissions_policy(&mixed).is_err());
+        assert!(provider.permissions_policy_hcl(&mixed).is_err());
     }
-    // An SDK mapping correction must not permit partial policy output when a
-    // mixed request also contains an operation with unknown authorization.
-    let mut mixed = mapping.api_methods().to_vec();
-    mixed.push(ApiMethod::new("iam", "UnreviewedOperation"));
-    for include in [false, true] {
-        assert!(provider.review_permissions_policy(&mixed, include).is_err());
-        assert!(
-            provider
-                .review_permissions_policy_hcl(&mixed, include)
-                .is_err()
-        );
-    }
-    assert!(provider.permissions_policy(&mixed).is_err());
-    assert!(provider.permissions_policy_hcl(&mixed).is_err());
     Ok(())
 }
