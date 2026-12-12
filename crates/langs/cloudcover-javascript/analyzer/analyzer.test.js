@@ -276,6 +276,7 @@ test('missing namespace exports still fail closed for ESM and CommonJS', (t) => 
   for (const statement of [
     'import * as sdk from "@aws-sdk/client-test"; sdk.MissingCommand;',
     'import * as sdk from "@aws-sdk/client-test"; sdk?.MissingCommand;',
+    'import * as sdk from "@aws-sdk/client-test"; sdk["MissingCommand"];',
     'const sdk = require("@aws-sdk/client-test"); sdk.MissingCommand;',
   ]) {
     const root = fixture({ [statement.startsWith('const') ? 'main.cjs' : 'main.ts']: statement });
@@ -309,4 +310,53 @@ test('re-exported SDK namespaces retain their module identity', (t) => {
     if (use.startsWith('new')) assert.deepEqual(methodNames(result), ['GetObjectCommand']);
     else assert.match(result.error, /no runtime export MissingCommand/);
   }
+});
+
+test('missing project inputs and syntax errors do not yield a partial policy', (t) => {
+  for (const [files, diagnostic] of [
+    [{ 'tsconfig.json': JSON.stringify({ files: ['main.ts', 'worker.ts'] }) }, /worker\.ts/],
+    [{ 'tsconfig.json': JSON.stringify({ files: [], references: [{ path: './app' }] }) }, /referenced project/],
+    [{ 'main.js': 'const unfinished = ;' }, /main\.js:1/],
+    [{ 'worker.ts': 'export const unfinished = ;' }, /worker\.ts:1/],
+  ]) {
+    const root = fixture({
+      'main.ts': 'import { GetObjectCommand } from "@aws-sdk/client-test"; new GetObjectCommand({});',
+      ...files,
+    });
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const result = analyze(root);
+    assert.match(result.error, diagnostic);
+    assert.equal(result.methods, undefined);
+  }
+});
+
+test('resolves commands through parentheses and erased TypeScript assertions', (t) => {
+  const root = fixture({
+    'main.ts': `
+      import { S3Client, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-test";
+      const client = new S3Client({});
+      client.send((new GetObjectCommand({}) as GetObjectCommand));
+      const command = (new PutObjectCommand({}) satisfies PutObjectCommand);
+      client.send(command!);
+    `,
+  });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.deepEqual(methodNames(analyze(root)), ['GetObjectCommand', 'PutObjectCommand']);
+});
+
+test('literal element access retains SDK commands, helpers and aggregate methods', (t) => {
+  const root = fixture({
+    'main.ts': `
+      import * as sdk from "@aws-sdk/client-test";
+      new sdk["GetObjectCommand"]({});
+      sdk["waitUntilBucketExists"]({}, {});
+      new sdk.S3({})["putObject"]({});
+      const ordinary = { PutObjectCommand: class {} };
+      new ordinary["PutObjectCommand"]();
+    `,
+  });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.deepEqual(new Set(methodNames(analyze(root))), new Set([
+    'GetObjectCommand', 'waitUntilBucketExists', 'S3.putObject',
+  ]));
 });
