@@ -428,6 +428,121 @@
       "module_version": "1.0.14",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.0.15",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.1.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.2.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/endusermessaging",
+          "Client",
+          "CreateAgreementAcceptance",
+          [
+            [
+              "end-user-messaging",
+              "CreateAgreementAcceptance"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/endusermessaging",
+          "Client",
+          "DeleteAgreementAcceptance",
+          [
+            [
+              "end-user-messaging",
+              "DeleteAgreementAcceptance"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/endusermessaging",
+          "Client",
+          "GetAgreement",
+          [
+            [
+              "end-user-messaging",
+              "GetAgreement"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/endusermessaging",
+          "Client",
+          "GetAgreementAcceptance",
+          [
+            [
+              "end-user-messaging",
+              "GetAgreementAcceptance"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/endusermessaging",
+          "Client",
+          "ListAgreementAcceptances",
+          [
+            [
+              "end-user-messaging",
+              "ListAgreementAcceptances"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/endusermessaging",
+          "Client",
+          "ListAgreements",
+          [
+            [
+              "end-user-messaging",
+              "ListAgreements"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/endusermessaging",
+          "Client",
+          "UpdateAgreementAcceptance",
+          [
+            [
+              "end-user-messaging",
+              "UpdateAgreementAcceptance"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/endusermessaging",
+          "ListAgreementAcceptancesPaginator",
+          "NextPage",
+          [
+            [
+              "end-user-messaging",
+              "ListAgreementAcceptances"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/endusermessaging",
+          "ListAgreementsPaginator",
+          "NextPage",
+          [
+            [
+              "end-user-messaging",
+              "ListAgreements"
+            ]
+          ]
+        ]
+      ]
     }
   ]
 }

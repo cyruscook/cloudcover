@@ -671,6 +671,44 @@
       "module_version": "1.18.3",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.18.4",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.19.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.20.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3vectors",
+          "Client",
+          "GetVectorBucketLogging",
+          [
+            [
+              "s3vectors",
+              "GetVectorBucketLogging"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/s3vectors",
+          "Client",
+          "PutVectorBucketLogging",
+          [
+            [
+              "s3vectors",
+              "PutVectorBucketLogging"
+            ]
+          ]
+        ]
+      ]
     }
   ]
 }

@@ -3341,6 +3341,39 @@
       "module_version": "1.66.6",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.66.7",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.67.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/iotsitewise",
+          "Client",
+          "DeletePipelineExecutionArtifacts",
+          [
+            [
+              "iotsitewise",
+              "DeletePipelineExecutionArtifacts"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/iotsitewise",
+          "Client",
+          "RedrivePipelineExecution",
+          [
+            [
+              "iotsitewise",
+              "RedrivePipelineExecution"
+            ]
+          ]
+        ]
+      ]
     }
   ]
 }

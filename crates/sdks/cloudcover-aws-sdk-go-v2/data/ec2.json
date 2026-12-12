@@ -14228,6 +14228,77 @@
           ]
         ]
       ]
+    },
+    {
+      "module_version": "1.352.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.353.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/ec2",
+          "Client",
+          "DisableAwsOrganizationsFeature",
+          [
+            [
+              "ec2",
+              "DisableAwsOrganizationsFeature"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/ec2",
+          "Client",
+          "DisableAwsOrganizationsManagement",
+          [
+            [
+              "ec2",
+              "DisableAwsOrganizationsManagement"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/ec2",
+          "Client",
+          "EnableAwsOrganizationsFeature",
+          [
+            [
+              "ec2",
+              "EnableAwsOrganizationsFeature"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/ec2",
+          "Client",
+          "EnableAwsOrganizationsManagement",
+          [
+            [
+              "ec2",
+              "EnableAwsOrganizationsManagement"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/ec2",
+          "Client",
+          "GetAwsOrganizationsFeatureState",
+          [
+            [
+              "ec2",
+              "GetAwsOrganizationsFeatureState"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.354.0",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

@@ -2157,6 +2157,33 @@
       "module_version": "1.63.3",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.64.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/organizations",
+          "Client",
+          "ResendOneTimePasscode",
+          [
+            [
+              "organizations",
+              "ResendOneTimePasscode"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.64.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.65.0",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

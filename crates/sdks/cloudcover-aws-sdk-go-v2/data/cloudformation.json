@@ -2636,6 +2636,55 @@
       "module_version": "1.87.1",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.87.2",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.88.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cloudformation",
+          "Client",
+          "DeleteTypePolicy",
+          [
+            [
+              "cloudformation",
+              "DeleteTypePolicy"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cloudformation",
+          "Client",
+          "GetTypePolicy",
+          [
+            [
+              "cloudformation",
+              "GetTypePolicy"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cloudformation",
+          "Client",
+          "PutTypePolicy",
+          [
+            [
+              "cloudformation",
+              "PutTypePolicy"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.88.1",
+      "remove": [],
+      "upsert": []
     }
   ]
 }
