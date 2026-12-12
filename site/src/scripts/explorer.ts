@@ -220,6 +220,7 @@ function renderDetail(item: Entry, focus: boolean): void {
   detailContent.replaceChildren();
   detailContent.setAttribute("aria-busy", String(item.kind === "terraform" && versionState === "loading"));
   let mappings: Mapping[] | undefined;
+  let resourceRows: TerraformRow[] | undefined;
   if (item.kind === "api") {
     mappings = [{ apiMethodId: Number(item.id), permissionIds: catalog.apiMethods[Number(item.id)].permissionIds, lifecycles: [] }];
   } else if (item.kind === "iam") {
@@ -240,7 +241,7 @@ function renderDetail(item: Entry, focus: boolean): void {
       message.append(button);
       detailContent.append(message);
     } else {
-      const resourceRows = rowsByResource.get(item.label) ?? [];
+      resourceRows = rowsByResource.get(item.label) ?? [];
       if (!resourceRows.length) {
         detailContent.append(versionMessage("Resource not indexed in this version", `${item.label} has no indexed mappings in AWS provider v${versionSelect.value}. Choose another provider version above to continue.`));
       } else {
@@ -248,7 +249,7 @@ function renderDetail(item: Entry, focus: boolean): void {
       }
     }
   }
-  if (mappings) detailContent.append(mappingTable(catalog, mappings, item.kind === "terraform", mappingLink));
+  if (mappings) detailContent.append(mappingTable(catalog, mappings, resourceRows, mappingLink));
   if (focus) { detail.focus({ preventScroll: true }); detail.scrollIntoView({ block: "start" }); }
 }
 async function renderPermission(item: Entry): Promise<void> {
