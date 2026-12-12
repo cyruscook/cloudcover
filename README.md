@@ -41,6 +41,22 @@ refresh and data-source reads.
 cloudcover policy --language terraform --lifecycle read ./path/to/root-module
 ```
 
+The read lifecycle selects provider handlers; their authorization dependencies
+can include write permissions. For strict read-only output, use:
+
+```sh
+cloudcover policy --language terraform --read-only ./path/to/root-module
+```
+
+This selects only read handlers and rejects the whole policy unless all direct
+and documented downstream permissions have complete read/list classifications
+and reviewed dependency coverage. Unknown coverage, unrepresented authorization
+contexts and unproven request-dependent links are errors, including with
+`--include-conditional`. No required action is silently removed. This option
+checks bundled evidence; it does not analyze a plan, bind ARN templates, or
+include backend/state-lock permissions. The check follows SAR access categories;
+cryptographic permissions classified as Write are also rejected.
+
 Combine operations with commas, such as `--lifecycle create,read,update`, or
 repeat `--lifecycle`. Each operation includes the AWS calls made by its
 provider handler, including shared helper calls. Data sources contribute only

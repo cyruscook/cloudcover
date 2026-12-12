@@ -6,11 +6,13 @@ mod generated;
 mod model;
 mod policy;
 mod provider;
+mod read_only;
 
 pub use authorization::AuthorizationCoverage;
 pub use conditional::{ConditionalPermission, ReviewedPolicy};
 pub use disposition::OperationDisposition;
 pub use provider::{AwsError, AwsProvider};
+pub use read_only::ReadOnlyPolicyError;
 
 pub use model::{IamContextKey, IamPermission, IamResource};
 

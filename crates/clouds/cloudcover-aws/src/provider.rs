@@ -105,6 +105,42 @@ impl AwsProvider {
         crate::fas::coverage(method)
     }
 
+    /// Generate only after proving all direct and documented downstream grants
+    /// have complete, non-mutating SAR access classifications and reviewed FAS
+    /// coverage. Reject request-dependent links and unrepresented contexts.
+    /// No required action is stripped. This checks the bundled evidence; it is
+    /// not a Terraform plan, resource binding or live authorization verification.
+    ///
+    /// # Errors
+    /// Returns a strict safety or ordinary authorization error before output.
+    pub fn review_read_only_permissions_policy(
+        &self,
+        methods: &[ApiMethod],
+        include_conditional: bool,
+    ) -> Result<crate::ReviewedPolicy<serde_json::Value>, crate::ReadOnlyPolicyError> {
+        crate::read_only::ensure(methods)?;
+        Ok(policy::review_permissions_policy(
+            methods,
+            include_conditional,
+        )?)
+    }
+
+    /// HCL equivalent of `review_read_only_permissions_policy`.
+    ///
+    /// # Errors
+    /// Returns a strict safety, authorization or serialization error.
+    pub fn review_read_only_permissions_policy_hcl(
+        &self,
+        methods: &[ApiMethod],
+        include_conditional: bool,
+    ) -> Result<crate::ReviewedPolicy<String>, crate::ReadOnlyPolicyError> {
+        crate::read_only::ensure(methods)?;
+        Ok(policy::review_permissions_policy_hcl(
+            methods,
+            include_conditional,
+        )?)
+    }
+
     /// Returns the IAM permissions policy as a Terraform HCL data source.
     ///
     /// # Errors

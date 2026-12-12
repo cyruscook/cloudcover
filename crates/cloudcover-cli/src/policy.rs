@@ -22,12 +22,20 @@ pub(crate) fn build_policy(
     language: Language,
     include_conditional: bool,
     lifecycle: &[TerraformLifecycle],
+    read_only: bool,
 ) -> Result<serde_json::Value, CliError> {
     let api_methods = build_api_methods(path, language, lifecycle)?;
     report_fas_coverage(&api_methods)?;
-    let review = AwsProvider::new()
-        .review_permissions_policy(&api_methods, include_conditional)
-        .map_err(|error| CliError::Runtime(error.to_string()))?;
+    let provider = AwsProvider::new();
+    let review = if read_only {
+        provider
+            .review_read_only_permissions_policy(&api_methods, include_conditional)
+            .map_err(|error| CliError::Runtime(error.to_string()))?
+    } else {
+        provider
+            .review_permissions_policy(&api_methods, include_conditional)
+            .map_err(|error| CliError::Runtime(error.to_string()))?
+    };
     report_legacy_dispositions(&api_methods);
     report_conditional(&review.conditional_permissions, include_conditional);
     Ok(review.policy)
@@ -38,12 +46,20 @@ pub(crate) fn build_terraform_policy(
     language: Language,
     include_conditional: bool,
     lifecycle: &[TerraformLifecycle],
+    read_only: bool,
 ) -> Result<String, CliError> {
     let api_methods = build_api_methods(path, language, lifecycle)?;
     report_fas_coverage(&api_methods)?;
-    let review = AwsProvider::new()
-        .review_permissions_policy_hcl(&api_methods, include_conditional)
-        .map_err(|error| CliError::Runtime(error.to_string()))?;
+    let provider = AwsProvider::new();
+    let review = if read_only {
+        provider
+            .review_read_only_permissions_policy_hcl(&api_methods, include_conditional)
+            .map_err(|error| CliError::Runtime(error.to_string()))?
+    } else {
+        provider
+            .review_permissions_policy_hcl(&api_methods, include_conditional)
+            .map_err(|error| CliError::Runtime(error.to_string()))?
+    };
     report_legacy_dispositions(&api_methods);
     report_conditional(&review.conditional_permissions, include_conditional);
     Ok(review.policy)
