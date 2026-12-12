@@ -261,6 +261,36 @@ class AnalyzerTests(unittest.TestCase):
             [("package/app.py", 4), ("package/app.py", 5), ("package/app.py", 6)],
         )
 
+    def test_reports_local_clients_accessed_through_imported_submodules(self):
+        result = self.analyze_project({
+            "package/__init__.py": "",
+            "package/clients.py": """
+                import boto3
+                storage = boto3.client("s3")
+                other = ordinary_object()
+            """,
+            "package/consumer.py": """
+                from . import clients as aws
+                aws.storage.list_buckets()
+                aws.other.list_buckets()
+                from .. import clients as invalid
+                invalid.storage.list_buckets()
+            """,
+            "main.py": """
+                from package import clients
+                clients.storage.get_object(Key="hello")
+                from unrelated import clients as other
+                other.storage.get_object()
+            """,
+        })
+        self.assertEqual(result["calls"], [])
+        self.assertEqual(
+            [(item["path"], item["line"]) for item in result["diagnostics"]],
+            [("main.py", 2), ("package/consumer.py", 2)],
+        )
+        for item in result["diagnostics"]:
+            self.assertIn("client imported from a local module", item["message"])
+
     def test_local_boto3_shadow_is_not_counted_as_an_export(self):
         result = self.analyze_project({
             "boto3.py": 'raise RuntimeError("must not execute local shadow")',
