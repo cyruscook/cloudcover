@@ -60,3 +60,16 @@ export function authorizationResolved(mappings: Mapping[], catalog: ApiCatalog):
       && (coverage === "mapped" || coverage === "not_required");
   });
 }
+
+export function mappingSelection(
+  mappings: Mapping[], catalog: ApiCatalog, rows: TerraformRow[] | undefined, query: string, lifecycle?: Lifecycle,
+) {
+  const visible = filterMappings(mappings, catalog, query, lifecycle);
+  const permissionIds = mappingPermissionIds(visible);
+  // Unmapped calls have no API ID to filter. Searching the known subset cannot resolve them.
+  const missing = [...new Set((rows ?? []).flatMap(row =>
+    !lifecycle || row.lifecycle === lifecycle ? row.unresolved : [],
+  ))].sort();
+  const resolved = !missing.length && authorizationResolved(visible, catalog);
+  return { visible, permissionIds, missing, resolved, canCopy: resolved && permissionIds.length > 0 };
+}
