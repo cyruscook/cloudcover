@@ -4100,6 +4100,77 @@
       "module_version": "1.76.1",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.77.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "Client",
+          "CreateDomainReplicaDefinition",
+          [
+            [
+              "profile",
+              "CreateDomainReplicaDefinition"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "Client",
+          "GetDomainReplicaDefinition",
+          [
+            [
+              "profile",
+              "GetDomainReplicaDefinition"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "Client",
+          "ListDomainReplicaDefinitions",
+          [
+            [
+              "profile",
+              "ListDomainReplicaDefinitions"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "Client",
+          "UpdateDomainReplicaDefinition",
+          [
+            [
+              "profile",
+              "UpdateDomainReplicaDefinition"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/customerprofiles",
+          "ListDomainReplicaDefinitionsPaginator",
+          "NextPage",
+          [
+            [
+              "profile",
+              "ListDomainReplicaDefinitions"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.77.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.78.0",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

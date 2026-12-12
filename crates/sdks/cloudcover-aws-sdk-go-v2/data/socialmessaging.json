@@ -1453,6 +1453,55 @@
       "module_version": "1.23.8",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.23.9",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.24.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.25.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/socialmessaging",
+          "Client",
+          "DeleteWhatsAppUsername",
+          [
+            [
+              "social-messaging",
+              "DeleteWhatsAppUsername"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/socialmessaging",
+          "Client",
+          "ListWhatsAppUsernameSuggestions",
+          [
+            [
+              "social-messaging",
+              "ListWhatsAppUsernameSuggestions"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/socialmessaging",
+          "Client",
+          "UpdateWhatsAppUsername",
+          [
+            [
+              "social-messaging",
+              "UpdateWhatsAppUsername"
+            ]
+          ]
+        ]
+      ]
     }
   ]
 }

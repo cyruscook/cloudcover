@@ -3823,6 +3823,132 @@
       "module_version": "1.89.1",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.89.2",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.90.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.91.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "Client",
+          "CancelIngestionJob",
+          [
+            [
+              "es",
+              "CancelIngestionJob"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "Client",
+          "CreateIngestionJob",
+          [
+            [
+              "es",
+              "CreateIngestionJob"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "Client",
+          "CreateIngestionStream",
+          [
+            [
+              "es",
+              "CreateIngestionStream"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "Client",
+          "DeleteIngestionStream",
+          [
+            [
+              "es",
+              "DeleteIngestionStream"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "Client",
+          "GetIngestionJob",
+          [
+            [
+              "es",
+              "GetIngestionJob"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "Client",
+          "GetIngestionStream",
+          [
+            [
+              "es",
+              "GetIngestionStream"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "Client",
+          "ListIngestionJobs",
+          [
+            [
+              "es",
+              "ListIngestionJobs"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "Client",
+          "ListIngestionStreams",
+          [
+            [
+              "es",
+              "ListIngestionStreams"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "ListIngestionJobsPaginator",
+          "NextPage",
+          [
+            [
+              "es",
+              "ListIngestionJobs"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/opensearch",
+          "ListIngestionStreamsPaginator",
+          "NextPage",
+          [
+            [
+              "es",
+              "ListIngestionStreams"
+            ]
+          ]
+        ]
+      ]
     }
   ]
 }

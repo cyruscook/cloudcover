@@ -814,6 +814,110 @@
       "module_version": "1.11.8",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.12.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/wickr",
+          "Client",
+          "GetServerlessDataRetentionResources",
+          [
+            [
+              "wickr",
+              "GetServerlessDataRetentionResources"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/wickr",
+          "Client",
+          "ListTagsForResource",
+          [
+            [
+              "wickr",
+              "ListTagsForResource"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/wickr",
+          "Client",
+          "PutServerlessDataRetentionResources",
+          [
+            [
+              "wickr",
+              "PutServerlessDataRetentionResources"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/wickr",
+          "Client",
+          "RegisterServerlessDataRetentionPortfolio",
+          [
+            [
+              "wickr",
+              "RegisterServerlessDataRetentionPortfolio"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/wickr",
+          "Client",
+          "StartServerlessDataRetentionBotDevice",
+          [
+            [
+              "wickr",
+              "StartServerlessDataRetentionBotDevice"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/wickr",
+          "Client",
+          "StopDataRetentionBotDevice",
+          [
+            [
+              "wickr",
+              "StopDataRetentionBotDevice"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/wickr",
+          "Client",
+          "TagResource",
+          [
+            [
+              "wickr",
+              "TagResource"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/wickr",
+          "Client",
+          "UntagResource",
+          [
+            [
+              "wickr",
+              "UntagResource"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.12.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.13.0",
+      "remove": [],
+      "upsert": []
     }
   ]
 }
