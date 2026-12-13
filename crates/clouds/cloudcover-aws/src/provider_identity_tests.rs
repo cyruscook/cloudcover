@@ -1,6 +1,59 @@
 use super::*;
 
 #[test]
+fn subscription_tag_clients_cannot_borrow_another_clients_authorization() {
+    for (packages, service) in [
+        (
+            [
+                "github.com/aws/aws-sdk-go-v2/service/marketplacereporting",
+                "@aws-sdk/client-marketplace-reporting",
+            ],
+            "aws-marketplace",
+        ),
+        (
+            [
+                "github.com/aws/aws-sdk-go-v2/service/partnercentralanalytics",
+                "@aws-sdk/client-partnercentral-analytics",
+            ],
+            "partnercentral",
+        ),
+    ] {
+        for name in ["ListTagsForResource", "TagResource", "UntagResource"] {
+            for package in packages {
+                assert_eq!(catalog_sdk_api_method(package, service, name), None);
+                assert_eq!(catalog_sdk_api_method(package, "unrecognized", name), None);
+                let (resolved, unresolved) =
+                    resolve_sdk_operations(package, [(service, name)].into_iter());
+                assert_eq!(resolved, Vec::<ApiMethod>::new());
+                assert_eq!(unresolved, [ApiMethod::new(service, name)]);
+            }
+        }
+    }
+    // Existing catalog/deployment/account/selling clients retain their generic
+    // API contract. This guard does not invent a narrowed IAM action or ARN.
+    for (package, service) in [
+        (
+            "github.com/aws/aws-sdk-go-v2/service/marketplacecatalog",
+            "aws-marketplace",
+        ),
+        ("@aws-sdk/client-marketplace-catalog", "aws-marketplace"),
+        ("@aws-sdk/client-marketplace-deployment", "aws-marketplace"),
+        (
+            "github.com/aws/aws-sdk-go-v2/service/partnercentralselling",
+            "partnercentral",
+        ),
+        ("@aws-sdk/client-partnercentral-selling", "partnercentral"),
+    ] {
+        for name in ["ListTagsForResource", "TagResource", "UntagResource"] {
+            assert_eq!(
+                catalog_sdk_api_method(package, service, name),
+                Some(ApiMethod::new(service, name))
+            );
+        }
+    }
+}
+
+#[test]
 fn installed_client_models_keep_their_service_identity() -> Result<(), AwsError> {
     let provider = AwsProvider::new();
     assert_eq!(

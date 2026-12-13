@@ -584,6 +584,23 @@ fn catalog_api_method(service: &str, name: &str) -> Option<ApiMethod> {
 }
 
 fn catalog_sdk_api_method(package: &str, service: &str, name: &str) -> Option<ApiMethod> {
+    // These new tag clients target DataSubscription ARNs, absent from the pin's
+    // generic tag scopes. Reusing the shared prefix grants unrelated families
+    // (or a newly reachable global listing). Hold these exact client/operation
+    // tuples until their caller/resource contract is separately reviewed. A new
+    // upstream SDK alias alone must not lift this application review boundary.
+    if matches!(
+        name,
+        "ListTagsForResource" | "TagResource" | "UntagResource"
+    ) && matches!(
+        package,
+        "github.com/aws/aws-sdk-go-v2/service/marketplacereporting"
+            | "@aws-sdk/client-marketplace-reporting"
+            | "github.com/aws/aws-sdk-go-v2/service/partnercentralanalytics"
+            | "@aws-sdk/client-partnercentral-analytics"
+    ) {
+        return None;
+    }
     // These clients call the local Cloud Extensions runtime, not the legacy
     // AppConfig API. Their shared signing name and GetConfiguration operation
     // do not establish caller IAM authorization. Preserve the source operations
