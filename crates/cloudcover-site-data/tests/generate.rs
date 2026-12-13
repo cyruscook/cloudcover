@@ -1,6 +1,9 @@
 use std::{error::Error, fs, path::Path};
 
+use cloudcover_aws::AwsProvider;
+use cloudcover_core::{CloudProvider, Language, MethodReference, ResolvedSdk, Sdk};
 use cloudcover_site_data::generate;
+use cloudcover_terraform_provider_aws::SDK_NAME;
 use serde_json::Value;
 
 fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, Box<dyn Error>> {
@@ -159,7 +162,7 @@ fn generated_catalogs_are_consistent() -> Result<(), Box<dyn Error>> {
     let terraform_rows_document = read_json(&output.join("terraform/rows.json"))?;
     assert_eq!(
         field(&terraform_rows_document, "schema_version")?.as_u64(),
-        Some(1)
+        Some(2)
     );
     let row_values = field(&terraform_rows_document, "rows")?
         .as_array()
@@ -167,7 +170,7 @@ fn generated_catalogs_are_consistent() -> Result<(), Box<dyn Error>> {
     let mut terraform_rows = Vec::with_capacity(row_values.len());
     for value in row_values {
         let row = value.as_array().ok_or("Terraform row is not an array")?;
-        assert_eq!(row.len(), 3, "Terraform row has the wrong shape");
+        assert_eq!(row.len(), 4, "Terraform row has the wrong shape");
         let resource = string_value(array_item(value, 0)?, "Terraform resource")?;
         let lifecycle = string_value(array_item(value, 1)?, "Terraform lifecycle")?;
         let api_ids = array_item(value, 2)?
@@ -183,7 +186,9 @@ fn generated_catalogs_are_consistent() -> Result<(), Box<dyn Error>> {
             })
             .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
         assert!(api_ids.windows(2).all(|window| window[0] < window[1]));
-        terraform_rows.push((resource, lifecycle, api_ids));
+        let missing: Vec<String> = serde_json::from_value(array_item(value, 3)?.clone())?;
+        assert!(missing.windows(2).all(|w| w[0] < w[1]));
+        terraform_rows.push((resource, lifecycle, api_ids, missing));
     }
     assert!(
         terraform_rows
@@ -193,7 +198,7 @@ fn generated_catalogs_are_consistent() -> Result<(), Box<dyn Error>> {
 
     for version in &versions {
         let snapshot = read_json(&output.join(format!("terraform/versions/{version}.json")))?;
-        assert_eq!(field(&snapshot, "schema_version")?.as_u64(), Some(1));
+        assert_eq!(field(&snapshot, "schema_version")?.as_u64(), Some(2));
         assert_eq!(
             string_value(field(&snapshot, "version")?, "snapshot version")?,
             *version
@@ -211,6 +216,9 @@ fn generated_catalogs_are_consistent() -> Result<(), Box<dyn Error>> {
             })
             .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
         assert!(row_ids.windows(2).all(|window| window[0] < window[1]));
+        if version == &latest {
+            assert_provider_gaps(version, &row_ids, &terraform_rows)?;
+        }
     }
 
     let snapshot = read_json(&output.join("terraform/versions/6.64.0.json"))?;
@@ -333,9 +341,48 @@ fn assert_policy_status(api: &Value) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+type TerraformRow = (String, String, Vec<usize>, Vec<String>);
+
+fn assert_provider_gaps(
+    version: &str,
+    row_ids: &[usize],
+    rows: &[TerraformRow],
+) -> Result<(), Box<dyn Error>> {
+    let sdk = ResolvedSdk::new(Sdk::new(SDK_NAME, Language::Terraform).with_version(version));
+    let mut expected = Vec::new();
+    for mapping in AwsProvider::new().sdk_method_mappings(&sdk)? {
+        let MethodReference::Terraform(reference) = mapping.method() else {
+            continue;
+        };
+        if reference.kind() == "resource"
+            && matches!(reference.action(), "create" | "read" | "update" | "delete")
+        {
+            for call in mapping.unresolved_api_methods() {
+                expected.push((
+                    reference.type_name().to_owned(),
+                    reference.action().to_owned(),
+                    format!("{}:{}", call.service(), call.name()),
+                ));
+            }
+        }
+    }
+    expected.sort();
+    expected.dedup();
+    let mut actual = Vec::new();
+    for id in row_ids {
+        let (resource, lifecycle, _, missing) = &rows[*id];
+        for call in missing {
+            actual.push((resource.clone(), lifecycle.clone(), call.clone()));
+        }
+    }
+    actual.sort();
+    assert_eq!(actual, expected);
+    Ok(())
+}
+
 fn assert_security_group_rule_permissions(
     output: &Path,
-    terraform_rows: &[(String, String, Vec<usize>)],
+    terraform_rows: &[TerraformRow],
     api_rows: &[(String, String, Vec<usize>)],
 ) -> Result<(), Box<dyn Error>> {
     for version in ["4.56.0", "5.46.0", "5.60.0", "5.98.0", "6.68.0"] {
@@ -389,7 +436,7 @@ fn assert_security_group_rule_permissions(
 
 fn assert_resource_permissions(
     output: &Path,
-    terraform_rows: &[(String, String, Vec<usize>)],
+    terraform_rows: &[TerraformRow],
     api_rows: &[(String, String, Vec<usize>)],
     iam_permissions: &[String],
 ) -> Result<(), Box<dyn Error>> {
