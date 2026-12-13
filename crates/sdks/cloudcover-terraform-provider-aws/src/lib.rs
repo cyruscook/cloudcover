@@ -1,3 +1,8 @@
+mod lifecycle;
+pub use lifecycle::{
+    LifecycleInapplicability, ReviewedLifecycleApplicability, reviewed_lifecycle_applicability,
+};
+
 use std::{fmt, iter::FusedIterator};
 
 pub const SDK_NAME: &str = "terraform-provider-aws";

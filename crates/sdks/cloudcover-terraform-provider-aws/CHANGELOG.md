@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2](https://github.com/cyruscook/cloudcover/compare/cloudcover-terraform-provider-aws-v0.5.1...cloudcover-terraform-provider-aws-v0.5.2) - 2026-12-06
+
+### Fixed
+
+- *(cli)* handle reviewed role-policy attachment lifecycle ([#127](https://github.com/cyruscook/cloudcover/pull/127))
+
 ## [0.5.1](https://github.com/cyruscook/cloudcover/compare/cloudcover-terraform-provider-aws-v0.5.0...cloudcover-terraform-provider-aws-v0.5.1) - 2026-12-03
 
 ### Other

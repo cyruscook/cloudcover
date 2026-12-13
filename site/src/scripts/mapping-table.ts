@@ -1,7 +1,7 @@
-import type { ApiCatalog } from "../lib/catalog";
+import type { ApiCatalog, TerraformRow } from "../lib/catalog";
 import {
   type Entry, type Lifecycle, type Mapping, LIFECYCLES,
-  authorizationResolved, filterMappings, mappingPermissionIds,
+  mappingPermissionIds, mappingSelection,
 } from "../lib/mappings";
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K] {
@@ -35,9 +35,10 @@ function stepLabel(step: Lifecycle): string { return step[0].toUpperCase() + ste
 export function mappingTable(
   catalog: ApiCatalog,
   mappings: Mapping[],
-  terraform: boolean,
+  rows: TerraformRow[] | undefined,
   link: (item: Entry) => HTMLElement,
 ): HTMLElement {
+  const terraform = rows !== undefined;
   const section = node("section", "", "mapping-panel");
   section.setAttribute("aria-labelledby", "mapping-title");
   const header = node("div", "", "mapping-header");
@@ -103,7 +104,9 @@ export function mappingTable(
   const results = node("p", "", "mapping-results");
   results.setAttribute("role", "status");
   toolbar.append(search, results);
-  section.append(toolbar);
+  const authorizationNotice = node("p", "", "mapping-warning");
+  authorizationNotice.setAttribute("role", "status");
+  section.append(toolbar, authorizationNotice);
 
   const scroll = node("div", "", "mapping-scroll");
   scroll.setAttribute("role", "region");
@@ -150,17 +153,15 @@ export function mappingTable(
   const footer = node("div", "", "mapping-footer");
   footer.append(icon("M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0"), node("p", "Indexed IAM relationships are reference evidence. Request parameters, resources and conditions determine which permissions apply."));
   section.append(footer);
-  const authorizationNotice = node("p", "Policy generation is blocked or authorization coverage is unresolved for one or more operations. The reference evidence below cannot be copied as a complete permission list.", "fas-note");
-  section.append(authorizationNotice);
   const copyFeedback = node("p", "", "sr-only");
   copyFeedback.setAttribute("role", "status");
   section.append(copyFeedback);
-  let visible: Mapping[] = [];
+  let copyableIds: number[] = [];
   let copyAttempt = 0;
   copy.addEventListener("click", async () => {
-    if (!authorizationResolved(visible, catalog)) return;
+    if (!copyableIds.length) return;
     const attempt = ++copyAttempt;
-    const permissions = mappingPermissionIds(visible).map(id => catalog.iamPermissions[id]);
+    const permissions = copyableIds.map(id => catalog.iamPermissions[id]);
     try {
       await navigator.clipboard.writeText(permissions.join("\n"));
       if (attempt !== copyAttempt) return;
@@ -178,11 +179,16 @@ export function mappingTable(
     copyLabel.textContent = "Copy action names";
     copyFeedback.textContent = "";
     clear.hidden = input.value.length === 0;
-    visible = filterMappings(mappings, catalog, input.value, lifecycle);
-    const permissionCount = mappingPermissionIds(visible).length;
-    const resolved = authorizationResolved(visible, catalog);
+    const { visible, permissionIds, missing, resolved, canCopy } = mappingSelection(
+      mappings, catalog, rows, input.value, lifecycle,
+    );
+    const permissionCount = permissionIds.length;
     authorizationNotice.hidden = resolved;
-    copy.disabled = !resolved || permissionCount === 0;
+    authorizationNotice.textContent = resolved ? "" : missing.length
+      ? `Copying disabled. These provider calls have no mapping: ${missing.join(", ")}.`
+      : "Policy generation is blocked or authorization coverage is unresolved for one or more operations. The reference evidence below cannot be copied as a complete permission list.";
+    copyableIds = canCopy ? permissionIds : [];
+    copy.disabled = !canCopy;
     copy.setAttribute("aria-label", `Copy action names (${count(permissionCount, "IAM action name")}) from the filtered mappings`);
     results.textContent = `${count(visible.length, "action")} · ${count(permissionCount, "permission")}`;
     table.querySelectorAll("tbody").forEach(body => body.remove());
@@ -278,8 +284,13 @@ export function mappingTable(
     empty.hidden = visible.length > 0;
     if (!visible.length) {
       const filtered = Boolean(input.value.trim() || lifecycle);
-      emptyTitle.textContent = filtered ? "No matching mappings" : "No API actions indexed";
-      emptyDescription.textContent = filtered ? "Try another action or permission, or reset the filters." : "This catalog has no known API actions for this selection.";
+      if (missing.length) {
+        emptyTitle.textContent = "Incomplete provider mapping";
+        emptyDescription.textContent = "Missing mappings do not mean that no permissions are needed.";
+      } else {
+        emptyTitle.textContent = filtered ? "No matching mappings" : "No API actions indexed";
+        emptyDescription.textContent = filtered ? "Try another action or permission, or reset the filters." : "This catalog has no known API actions for this selection.";
+      }
       reset.hidden = !filtered;
     }
   }

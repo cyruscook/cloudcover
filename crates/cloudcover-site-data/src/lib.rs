@@ -15,11 +15,13 @@ use tempfile::Builder;
 
 const SCHEMA_VERSION: u8 = 1;
 const API_SCHEMA_VERSION: u8 = 2;
+// Unresolved calls participate in row identity, so the corresponding snapshots must change too.
+const TERRAFORM_MAPPING_SCHEMA_VERSION: u8 = 2;
 const LIFECYCLE_ACTIONS: [&str; 4] = ["create", "read", "update", "delete"];
 
 // null means unresolved authorization; [] is an affirmatively resolved empty set.
 type ApiRow = (String, String, Option<Vec<usize>>);
-type TerraformRow = (String, String, Vec<usize>);
+type TerraformRow = (String, String, Vec<usize>, Vec<String>);
 
 #[derive(Serialize)]
 struct ApiArtifact {
@@ -331,6 +333,16 @@ fn resolved_authorization<T>(value: Result<T, AwsError>) -> Result<Option<T>, Aw
     }
 }
 
+fn unresolved_calls(methods: &[ApiMethod]) -> Vec<String> {
+    let mut calls = methods
+        .iter()
+        .map(|call| format!("{}:{}", call.service(), call.name()))
+        .collect::<Vec<_>>();
+    calls.sort();
+    calls.dedup();
+    calls
+}
+
 fn build_terraform_catalog(
     api_ids: &BTreeMap<(&str, &str), usize>,
 ) -> Result<
@@ -395,10 +407,10 @@ fn build_terraform_catalog(
                 reference.type_name().to_owned(),
                 reference.action().to_owned(),
                 method_ids,
+                unresolved_calls(mapping.unresolved_api_methods()),
             ));
         }
 
-        let rows = rows.into_iter().collect::<Vec<_>>();
         all_rows.extend(rows.iter().cloned());
         supported_versions.push((*version).to_owned());
         version_rows.push(((*version).to_owned(), rows));
@@ -417,7 +429,8 @@ fn build_terraform_catalog(
     let terraform_versions = version_rows
         .into_iter()
         .map(|(version, rows)| {
-            let mut ids = rows
+            // Iterating the same ordering as all_rows gives sorted, unique IDs.
+            let ids = rows
                 .into_iter()
                 .map(|row| {
                     row_ids.get(&row).copied().ok_or_else(|| {
@@ -425,10 +438,8 @@ fn build_terraform_catalog(
                     })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            ids.sort_unstable();
-            ids.dedup();
             Ok(TerraformVersionArtifact {
-                schema_version: SCHEMA_VERSION,
+                schema_version: TERRAFORM_MAPPING_SCHEMA_VERSION,
                 version,
                 row_ids: ids,
             })
@@ -442,7 +453,7 @@ fn build_terraform_catalog(
             versions: supported_versions,
         },
         TerraformRowsArtifact {
-            schema_version: SCHEMA_VERSION,
+            schema_version: TERRAFORM_MAPPING_SCHEMA_VERSION,
             rows,
         },
         terraform_versions,

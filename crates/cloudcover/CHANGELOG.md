@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3](https://github.com/cyruscook/cloudcover/compare/cloudcover-v0.5.2...cloudcover-v0.5.3) - 2026-12-12
+
+### Other
+
+- Fix policy omissions in Python and JavaScript analysis ([#129](https://github.com/cyruscook/cloudcover/pull/129))
+
 ## [0.5.0](https://github.com/cyruscook/cloudcover/compare/cloudcover-v0.4.1...cloudcover-v0.5.0) - 2026-12-02
 
 ### Added
