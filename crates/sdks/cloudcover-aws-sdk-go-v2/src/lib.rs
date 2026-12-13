@@ -67,6 +67,9 @@ pub fn service_versions(module_path: &str) -> Option<&'static [&'static str]> {
 /// Returns mappings generated from one exact AWS service module release.
 #[must_use]
 pub fn service_method_mappings(module_path: &str, version: &str) -> Option<AwsSdkGoV2Mappings> {
+    if !release_admitted(module_path, version) {
+        return None;
+    }
     let lookup_index = VERSION_LOOKUP
         .binary_search_by(|(candidate_module, candidate_version, _)| {
             (*candidate_module, *candidate_version).cmp(&(module_path, version))
@@ -398,5 +401,61 @@ mod tests {
         assert!(service_method_mappings(module_path, "0.1.0").is_some());
         assert!(service_method_mappings(module_path, "1.104.0").is_some());
         Ok(())
+    }
+}
+
+// A second boundary for raw Rust consumers; never fall back to an older release.
+fn release_admitted(package: &str, raw: &str) -> bool {
+    let Some((_, floor)) = ADMISSION_FLOORS.iter().find(|(p, _)| *p == package) else {
+        return true;
+    };
+    let mut parts = raw.split('.');
+    let mut values = [0u64; 3];
+    for value in &mut values {
+        let Some(part) = parts.next() else {
+            return false;
+        };
+        if part.is_empty()
+            || (part.len() > 1 && part.starts_with('0'))
+            || !part.bytes().all(|b| b.is_ascii_digit())
+        {
+            return false;
+        }
+        let Ok(number) = part.parse() else {
+            return false;
+        };
+        *value = number;
+    }
+    parts.next().is_none() && (values[0], values[1], values[2]) < *floor
+}
+
+#[cfg(test)]
+mod admission_tests {
+    use super::*;
+    #[test]
+    fn raw_public_lookup_never_exposes_held_releases() {
+        for (p, old, held) in [
+            (
+                "github.com/aws/aws-sdk-go-v2/service/marketplacereporting",
+                Some("1.16.0"),
+                "1.17.0",
+            ),
+            (
+                "github.com/aws/aws-sdk-go-v2/service/partnercentralanalytics",
+                None,
+                "1.0.0",
+            ),
+        ] {
+            assert!(!release_admitted(p, held));
+            assert!(!release_admitted(p, "99.0.0"));
+            assert!(service_method_mappings(p, held).is_none());
+            if let Some(old) = old {
+                assert!(service_method_mappings(p, old).is_some());
+            }
+        }
+        assert!(release_admitted(
+            "github.com/aws/aws-sdk-go-v2/service/s3",
+            "99.0.0"
+        ));
     }
 }

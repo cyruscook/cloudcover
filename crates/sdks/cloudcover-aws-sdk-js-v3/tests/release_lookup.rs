@@ -262,3 +262,31 @@ fn document_client_history_preserves_wrapper_names_and_helper_availability()
     }
     Ok(())
 }
+
+#[test]
+fn raw_history_and_public_lookup_reject_whole_held_releases() -> Result<(), Box<dyn Error>> {
+    for package in [
+        "@aws-sdk/client-marketplace-reporting",
+        "@aws-sdk/client-partnercentral-analytics",
+    ] {
+        for version in ["3.1185.0", "3.1186.0", "4.0.0"] {
+            let data = serde_json::json!({"packages":[{"package":package,"releases":[{"version":version,"remove":[],"upsert":[]}]}]});
+            assert!(
+                build_script::generate(&data.to_string())
+                    .err()
+                    .ok_or("admitted held history")?
+                    .to_string()
+                    .contains("SDK release admission blocked")
+            );
+            assert!(cloudcover_aws_sdk_js_v3::service_method_mappings(package, version).is_none());
+        }
+    }
+    assert!(
+        cloudcover_aws_sdk_js_v3::service_method_mappings(
+            "@aws-sdk/client-marketplace-reporting",
+            "3.1184.0"
+        )
+        .is_some()
+    );
+    Ok(())
+}
