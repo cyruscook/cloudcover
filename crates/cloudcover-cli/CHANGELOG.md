@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4](https://github.com/cyruscook/cloudcover/compare/cloudcover-cli-v0.5.3...cloudcover-cli-v0.5.4) - 2026-12-13
+
+### Other
+
+- Report CLI version and bundled provider provenance offline ([#124](https://github.com/cyruscook/cloudcover/pull/124))
+
 ## [0.5.2](https://github.com/cyruscook/cloudcover/compare/cloudcover-cli-v0.5.1...cloudcover-cli-v0.5.2) - 2026-12-06
 
 ### Fixed
