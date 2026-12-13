@@ -56,12 +56,20 @@ pub fn parse_canonical_version(raw: &str) -> Result<Version, String> {
     Ok(version)
 }
 
+pub fn validate_publishable_version(version: &Version) -> Result<(), String> {
+    if *version == Version::new(6, 75, 0) {
+        return Err("Terraform AWS provider 6.75.0 snapshot is withheld: its create/restore paths require request applicability and an enforced NEW_RESOURCE mode restriction that the flat mapping contract cannot represent; no partial snapshot is supported".to_owned());
+    }
+    Ok(())
+}
+
 pub fn validate_and_apply_file(
     file: &mut PermissionDataFile,
     expected_version: Option<&str>,
     state: &mut MappingState,
 ) -> Result<Version, String> {
     let version = parse_canonical_version(&file.provider_version)?;
+    validate_publishable_version(&version)?;
     if let Some(expected_version) = expected_version {
         let expected = parse_canonical_version(expected_version)?;
         if version != expected || file.provider_version != expected_version {
@@ -166,6 +174,7 @@ pub fn validate_and_normalize_rows(
                     row.kind, row.type_name, row.action
                 ));
             }
+            validate_terraform_authorization(&api_method.service, &api_method.name)?;
         }
     }
 
@@ -188,6 +197,19 @@ pub fn validate_and_normalize_rows(
 
     rows.sort();
     rows.dedup();
+    Ok(())
+}
+
+pub fn validate_terraform_authorization(service: &str, name: &str) -> Result<(), String> {
+    // API-name evidence cannot retain Terraform applicability or enforce IAM
+    // mode constraints after flattening. Do not erase the call, substitute a
+    // sentinel, or publish a supported-looking partial mapping. The name check
+    // also rejects an ambiguous/changed service spelling rather than trusting it.
+    if name.eq_ignore_ascii_case("RestoreFromDbBackup") {
+        return Err(format!(
+            "withheld Terraform mapping {service}:{name}: request applicability and an enforced NEW_RESOURCE mode restriction require a reviewed metadata contract; refusing the complete snapshot"
+        ));
+    }
     Ok(())
 }
 
@@ -230,6 +252,60 @@ fn row_to_compact(row: TerraformProviderAwsMethodMappingRow) -> CompactMappingRo
 #[cfg(test)]
 mod contract_tests {
     use super::*;
+
+    #[test]
+    fn withheld_release_and_restore_evidence_never_become_partial_state() {
+        let previous = MappingState::from([(
+            (
+                "resource".to_owned(),
+                "aws_s3_bucket".to_owned(),
+                "read".to_owned(),
+            ),
+            vec![ApiMethodRefRow {
+                service: "s3".to_owned(),
+                name: "GetBucketLocation".to_owned(),
+            }],
+        )]);
+        for version in ["6.75.0", "6.76.0"] {
+            for service in ["timestream-influxdb", "TimestreamInfluxDB", "unrecognized"] {
+                for name in ["RestoreFromDbBackup", "restorefromdbbackup"] {
+                    let mut file = PermissionDataFile {
+                        provider_version: version.to_owned(),
+                        unsupported_reason: None,
+                        remove: vec![],
+                        upsert: vec![(
+                            "resource".to_owned(),
+                            "aws_example".to_owned(),
+                            "create".to_owned(),
+                            vec![
+                                ("s3".to_owned(), "GetObject".to_owned()),
+                                (service.to_owned(), name.to_owned()),
+                            ],
+                        )],
+                    };
+                    let mut state = previous.clone();
+                    assert!(validate_and_apply_file(&mut file, Some(version), &mut state).is_err());
+                    assert_eq!(state, previous);
+                }
+            }
+        }
+        // Missing evidence or a fabricated unsupported marker cannot reopen the
+        // exact withheld version. No old API contract acquires a new enum case.
+        for reason in [
+            None,
+            Some(TerraformProviderAwsUnsupportedReason::AwsSdkGoV1),
+        ] {
+            let mut file = PermissionDataFile {
+                provider_version: "6.75.0".to_owned(),
+                unsupported_reason: reason,
+                remove: vec![],
+                upsert: vec![],
+            };
+            assert!(validate_and_apply_file(&mut file, None, &mut previous.clone()).is_err());
+        }
+        assert!(validate_publishable_version(&Version::new(6, 74, 0)).is_ok());
+        assert!(validate_publishable_version(&Version::new(6, 76, 0)).is_ok());
+    }
 
     #[test]
     fn rejects_duplicate_keys_and_null_collections() -> Result<(), Box<dyn std::error::Error>> {

@@ -42,6 +42,15 @@ def api_pairs(raw, javascript):
         pairs.append(tuple(api))
     return tuple(sorted(set(pairs)))
 
+def validate_terraform_authorization(raw_version, release):
+    if raw_version == '6.75.0':
+        raise ValueError('Terraform AWS provider 6.75.0 snapshot is withheld; request-scoped restore requires a reviewed metadata contract, not a partial snapshot')
+    for row in release['upsert']:
+        if not isinstance(row, list) or len(row) != 4:
+            raise ValueError('Terraform mapping must be a compact four-field row')
+        if any(name.lower() == 'restorefromdbbackup' for _, name in api_pairs(row[3], False)):
+            raise ValueError('withheld Terraform restore mapping: the flat contract cannot enforce request applicability and NEW_RESOURCE; refusing the complete snapshot')
+
 def apply(release, state, javascript=False, allow_empty=False):
     removes, upserts = release['remove'], release['upsert']
     if not isinstance(removes, list) or not isinstance(upserts, list):
@@ -93,6 +102,7 @@ def manifest(directory):
         for release in releases:
             raw = release.get('version', release.get('module_version', release.get('provider_version')))
             current = version(raw)
+            if terraform: validate_terraform_authorization(raw, release)
             if previous is not None and previous >= current: raise ValueError('versions must increase strictly')
             previous = current; release_count += 1
             unsupported = release.get('unsupported_reason')

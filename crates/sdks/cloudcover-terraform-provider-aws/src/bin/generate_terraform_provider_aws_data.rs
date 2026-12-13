@@ -130,10 +130,13 @@ fn run() -> GeneratorResult<()> {
     args.output_dir = absolute_path(&args.output_dir)?;
     args.work_dir = absolute_path(&args.work_dir)?;
     let output_dir = args.output_dir.clone();
+    let selected_versions = select_versions(&args)?;
+    for version in &selected_versions {
+        data::validate_publishable_version(version)?;
+    }
     fs::create_dir_all(&args.work_dir)?;
     recover_pending_publish(&args.work_dir, &output_dir)?;
 
-    let selected_versions = select_versions(&args)?;
     let policy_deferred_versions = args
         .force
         .then(|| selected_versions.iter().cloned().collect::<BTreeSet<_>>())
@@ -637,10 +640,11 @@ fn load_snapshot(path: &Path, version: &Version) -> GeneratorResult<Snapshot> {
 }
 
 fn validate_snapshot_policy(
-    _version: &Version,
+    version: &Version,
     state: &MappingState,
     unsupported_reason: Option<TerraformProviderAwsUnsupportedReason>,
 ) -> Result<(), String> {
+    data::validate_publishable_version(version)?;
     if unsupported_reason.is_some() {
         return Ok(());
     }
@@ -760,6 +764,7 @@ fn validate_mapping_counts(
 }
 
 fn validate_api_operation_name(service: &str, name: &str) -> Result<(), String> {
+    data::validate_terraform_authorization(service, name)?;
     let forbidden_exact = matches!(
         name,
         "String" | "Validate" | "New" | "newClient" | "NormalizeBucketLocation"
@@ -1756,6 +1761,58 @@ mod tests {
             error.contains("forbidden helper API operation test.String"),
             "{error}"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn cached_or_replacement_restore_snapshots_cannot_publish() -> Result<(), Box<dyn Error>> {
+        for version in [Version::new(6, 75, 0), Version::new(6, 76, 0)] {
+            let work = TempDir::new()?;
+            let path = work.path().join(format!("{version}.json"));
+            let file = PermissionDataFile {
+                provider_version: version.to_string(),
+                unsupported_reason: None,
+                remove: vec![],
+                upsert: vec![(
+                    "resource".to_owned(),
+                    "aws_example".to_owned(),
+                    "create".to_owned(),
+                    vec![
+                        ("s3".to_owned(), "GetObject".to_owned()),
+                        (
+                            "timestream-influxdb".to_owned(),
+                            "RestoreFromDbBackup".to_owned(),
+                        ),
+                    ],
+                )],
+            };
+            fs::write(&path, serde_json::to_vec(&file)?)?;
+            assert!(load_snapshot(&path, &version).is_err());
+            assert!(
+                prepare_publish(
+                    work.path(),
+                    BTreeMap::new(),
+                    &BTreeMap::from([(version.clone(), path)])
+                )
+                .is_err()
+            );
+            assert!(load_existing_files(work.path(), &BTreeSet::from([version])).is_err());
+        }
+        // The exact withheld version also rejects an apparently ordinary cached
+        // state: removing the branch is not evidence that create is supported.
+        let state = MappingState::from([(
+            (
+                "resource".to_owned(),
+                "aws_s3_bucket".to_owned(),
+                "read".to_owned(),
+            ),
+            vec![ApiMethodRefRow {
+                service: "s3".to_owned(),
+                name: "GetObject".to_owned(),
+            }],
+        )]);
+        assert!(validate_snapshot_policy(&Version::new(6, 75, 0), &state, None).is_err());
+        assert!(validate_snapshot_policy(&Version::new(6, 74, 0), &state, None).is_ok());
         Ok(())
     }
 
