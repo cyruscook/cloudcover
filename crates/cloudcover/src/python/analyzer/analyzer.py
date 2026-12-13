@@ -289,6 +289,14 @@ class _Analyzer(ast.NodeVisitor):
             value = _MEMBERS.get(module, {}).get(alias.name)
             if alias.name in project_members:
                 value = _PROJECT_CLIENT
+            elif module is None:
+                # "from package import clients" can import a submodule. Record
+                # it for the project pass, just as for "import package.clients".
+                candidate = f"{node.module}.{alias.name}" if node.module else alias.name
+                context.imports.add((candidate, node.level))
+                submodule = _import_parts(candidate, node.level, context.package)
+                if submodule in context.project_clients:
+                    value = _Binding("project module", module_paths=frozenset({(submodule, submodule)}))
             self._bind(alias.asname or alias.name, value, node)
 
     def visit_Name(self, node):

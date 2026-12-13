@@ -1,5 +1,7 @@
 export const SCHEMA_VERSION = 1;
 export const API_SCHEMA_VERSION = 2;
+// The fourth column participates in row IDs. Never mix old rows and new snapshots.
+const TERRAFORM_MAPPING_SCHEMA_VERSION = 2;
 
 export type ApiMethod = {
   service: string;
@@ -46,6 +48,7 @@ export type TerraformRow = {
   resource: string;
   lifecycle: string;
   apiMethodIds: number[];
+  unresolved: string[];
 };
 
 export type TerraformSnapshot = {
@@ -200,9 +203,9 @@ export function parseTerraformRows(
   apiMethodCount: number,
 ): TerraformRow[] {
   const document = record(value, "Terraform rows");
-  schemaVersion(document, "Terraform rows");
+  schemaVersion(document, "Terraform rows", TERRAFORM_MAPPING_SCHEMA_VERSION);
   const rows = array(document.rows, "Terraform rows").map((row, index) => {
-    const values = tuple(row, 3, `Terraform row ${index}`);
+    const values = tuple(row, 4, `Terraform row ${index}`);
     const resource = string(values[0], `Terraform row ${index} resource`);
     const lifecycle = string(values[1], `Terraform row ${index} lifecycle`);
     const apiMethodIds = integerArray(
@@ -219,7 +222,11 @@ export function parseTerraformRows(
     if (!strictlyIncreasing(apiMethodIds)) {
       throw new CatalogError(`Terraform row ${index} has unsorted API method IDs`);
     }
-    return { resource, lifecycle, apiMethodIds };
+    const unresolved = strings(values[3], `Terraform row ${index} unresolved calls`);
+    if (!strictlyIncreasingStrings(unresolved) || unresolved.some(call => !/^[^:\s]+:[^:\s]+$/.test(call))) {
+      throw new CatalogError(`Terraform row ${index} has invalid unresolved calls`);
+    }
+    return { resource, lifecycle, apiMethodIds, unresolved };
   });
   if (!strictlyIncreasingTerraformRows(rows)) {
     throw new CatalogError("Terraform rows are not sorted and unique");
@@ -233,7 +240,7 @@ export function parseTerraformSnapshot(
   rowCount: number,
 ): TerraformSnapshot {
   const document = record(value, `Terraform ${expectedVersion} snapshot`);
-  schemaVersion(document, `Terraform ${expectedVersion} snapshot`);
+  schemaVersion(document, `Terraform ${expectedVersion} snapshot`, TERRAFORM_MAPPING_SCHEMA_VERSION);
   const version = string(document.version, "Terraform snapshot version");
   if (version !== expectedVersion) {
     throw new CatalogError(
@@ -336,13 +343,15 @@ function terraformRowPrecedes(
   if (left.lifecycle !== right.lifecycle) {
     return left.lifecycle < right.lifecycle;
   }
-  const length = Math.min(left.apiMethodIds.length, right.apiMethodIds.length);
-  for (let index = 0; index < length; index += 1) {
-    if (left.apiMethodIds[index] !== right.apiMethodIds[index]) {
-      return left.apiMethodIds[index] < right.apiMethodIds[index];
-    }
+  const ids = compareLists(left.apiMethodIds, right.apiMethodIds);
+  return ids < 0 || (ids === 0 && compareLists(left.unresolved, right.unresolved) < 0);
+}
+
+function compareLists<T extends number | string>(left: T[], right: T[]): number {
+  for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
+    if (left[index] !== right[index]) return left[index] < right[index] ? -1 : 1;
   }
-  return left.apiMethodIds.length < right.apiMethodIds.length;
+  return left.length - right.length;
 }
 
 function strictlyIncreasingBy<T>(values: T[], key: (value: T) => string): boolean {

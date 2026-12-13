@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3](https://github.com/cyruscook/cloudcover/compare/cloudcover-site-data-v0.5.2...cloudcover-site-data-v0.5.3) - 2026-12-12
+
+### Other
+
+- Show unresolved Terraform calls in the explorer ([#130](https://github.com/cyruscook/cloudcover/pull/130))
+
 ## [0.4.0](https://github.com/cyruscook/cloudcover/compare/cloudcover-site-data-v0.3.6...cloudcover-site-data-v0.4.0) - 2026-11-25
 
 ### Other

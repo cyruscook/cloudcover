@@ -54,8 +54,12 @@ function configFor(ts, root) {
   if (parsed.errors.length > 0) {
     throw new Error(parsed.errors.map((diagnostic) => renderDiagnostic(ts, diagnostic)).join('\n'));
   }
+  const rootNames = parsed.fileNames.filter(isAnalyzableFile);
+  if (!rootNames.length && parsed.projectReferences?.length) {
+    throw new Error(`No source files in ${configName}; analyze each referenced project directory separately`);
+  }
   parsed.options.skipLibCheck = true;
-  return { rootNames: parsed.fileNames.filter(isAnalyzableFile), options: parsed.options };
+  return { rootNames, options: parsed.options };
 }
 
 function renderDiagnostic(ts, diagnostic) {
@@ -111,17 +115,11 @@ function isAwsSdk(info) {
 }
 
 function sourcePackage(symbol) {
-  const seen = new Set();
-  function walk(candidate) {
-    if (!candidate || seen.has(candidate)) return undefined;
-    seen.add(candidate);
-    for (const declaration of candidate.declarations || []) {
-      const info = packageInfo(declaration.getSourceFile().fileName);
-      if (isAwsSdk(info)) return info;
-    }
-    return undefined;
+  for (const declaration of symbol?.declarations || []) {
+    const info = packageInfo(declaration.getSourceFile().fileName);
+    if (isAwsSdk(info)) return info;
   }
-  return walk(symbol);
+  return undefined;
 }
 
 function unalias(checker, symbol) {
@@ -170,10 +168,22 @@ function analyze(root) {
   const ts = loadTypeScript(root);
   const config = configFor(ts, root);
   const program = ts.createProgram({ rootNames: config.rootNames, options: config.options });
-  const checker = program.getTypeChecker();
+  // A Program can omit an unreadable root or recover only part of a broken
+  // source. Neither is a safe basis for returning a successful policy.
+  for (const file of config.rootNames) {
+    if (!program.getSourceFile(file)) throw new Error(`could not read project input ${file}`);
+  }
   const inputs = program.getSourceFiles().filter(
     (source) => !source.isDeclarationFile && !program.isSourceFileFromExternalLibrary(source),
   );
+  for (const source of inputs) {
+    const [error] = program.getSyntacticDiagnostics(source);
+    if (error) {
+      const { line, character } = source.getLineAndCharacterOfPosition(error.start);
+      throw new Error(`${source.fileName}:${line + 1}:${character + 1}: ${renderDiagnostic(ts, error)}`);
+    }
+  }
+  const checker = program.getTypeChecker();
   const bindings = new Map();
   const methods = new Map();
   const packages = new Map();
@@ -207,7 +217,25 @@ function analyze(root) {
     return unalias(checker, checker.getSymbolAtLocation(node));
   }
 
+  function unwrap(node) {
+    while (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)
+        || ts.isTypeAssertionExpression(node) || ts.isNonNullExpression(node)
+        || ts.isSatisfiesExpression?.(node)) {
+      node = node.expression;
+    }
+    return node;
+  }
+
+  function memberName(node) {
+    if (ts.isPropertyAccessExpression(node)) return node.name;
+    if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
+      return node.argumentExpression;
+    }
+    return undefined;
+  }
+
   function resolvedSymbol(node) {
+    node = unwrap(node);
     // Keep namespace identity explicit. Declaration provenance alone also matches
     // SDK response properties, which are ordinary values rather than exports.
     if (ts.isIdentifier(node)) {
@@ -221,8 +249,9 @@ function analyze(root) {
     }
 
     if (ts.isIdentifier(node)) return bindingFor(node);
-    if (ts.isPropertyAccessExpression(node)) {
-      const directProperty = symbolAt(node.name);
+    const property = memberName(node);
+    if (property) {
+      const directProperty = symbolAt(property);
       const directInfo = sourcePackage(directProperty);
       if (directInfo) {
         return { symbol: directProperty, info: directInfo, namespace: (directProperty.flags & ts.SymbolFlags.Module) !== 0 };
@@ -230,9 +259,9 @@ function analyze(root) {
       const base = resolvedSymbol(node.expression);
       if (base && base.namespace) {
         const member = checker.getExportsOfModule(base.symbol)
-          .find((candidate) => candidate.name === node.name.text);
+          .find((candidate) => candidate.name === property.text);
         if (member) return { symbol: unalias(checker, member), info: base.info };
-        return { info: base.info, missingExport: node.name.text, specifier: base.specifier };
+        return { info: base.info, missingExport: property.text, specifier: base.specifier };
       }
     }
     return undefined;
@@ -316,28 +345,30 @@ function analyze(root) {
   }
 
   function commandFrom(argument) {
+    argument = unwrap(argument);
     if (ts.isNewExpression(argument)) return resolvedSymbol(argument.expression);
     if (ts.isIdentifier(argument)) {
       const symbol = symbolAt(argument);
       for (const declaration of symbol && symbol.declarations || []) {
-        if (ts.isVariableDeclaration(declaration) && declaration.initializer && ts.isNewExpression(declaration.initializer)) {
-          return resolvedSymbol(declaration.initializer.expression);
-        }
+        if (!ts.isVariableDeclaration(declaration) || !declaration.initializer) continue;
+        const value = unwrap(declaration.initializer);
+        if (ts.isNewExpression(value)) return resolvedSymbol(value.expression);
       }
     }
     return undefined;
   }
 
   function looksLikeSdkSend(call) {
-    if (!ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== 'send') return false;
-    const type = checker.getTypeAtLocation(call.expression.expression);
+    const method = unwrap(call.expression);
+    if (memberName(method)?.text !== 'send') return false;
+    const type = checker.getTypeAtLocation(method.expression);
     const symbol = unalias(checker, type && type.symbol);
     return isAwsSdk(sourcePackage(symbol));
   }
 
   function visitUsage(node) {
     if (analysisError) return;
-    if (ts.isPropertyAccessExpression(node)) {
+    if (memberName(node)) {
       const result = resolvedSymbol(node);
       if (result && result.missingExport) {
         analysisError = `AWS SDK module ${result.specifier || result.info.path} has no runtime export ${result.missingExport}, used in ${node.getSourceFile().fileName}:${ts.getLineAndCharacterOfPosition(node.getSourceFile(), node.getStart()).line + 1}`;
