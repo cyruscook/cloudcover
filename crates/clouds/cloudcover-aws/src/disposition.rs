@@ -52,28 +52,60 @@ pub(crate) fn lookup(method: &ApiMethod) -> Option<&'static OperationDisposition
         .chain(INCOMPLETE_OPERATION_AUTHORIZATION)
         .chain(generated::AUTHORIZATION_DISPOSITIONS)
         .find(|d| d.service == method.service() && d.operation == method.name())
+        .or_else(|| {
+            // Preserve UnknownApiMethod on the historical pin. A newly mapped
+            // query is not independently reviewed by accepting a catalog refresh.
+            let diagnostic = ASSURANCE_QUERY_REVIEW
+                .iter()
+                .find(|d| d.service == method.service() && d.operation == method.name())?;
+            generated::OPERATIONS
+                .iter()
+                .any(|operation| {
+                    operation.service == method.service() && operation.name == method.name()
+                })
+                .then_some(diagnostic)
+        })
 }
 
+const ASSURANCE_QUERY_REVIEW: &[OperationDisposition] = &[
+    OperationDisposition {
+        service: "assurance",
+        operation: "StartResourceActivitiesQuery",
+        kind: "manual_review",
+        message: "Newly mapped, previously unresolved Assurance query authorization requires separate operation, request and resource review. Policy generation is blocked for the entire request in both conditional modes; a catalog link is evidence, not approval of a grant.",
+        source: "https://servicereference.us-east-1.amazonaws.com/v1/assurance/assurance.json",
+    },
+    OperationDisposition {
+        service: "assurance",
+        operation: "GetResourceActivitiesQueryResults",
+        kind: "manual_review",
+        message: "Newly mapped, previously unresolved Assurance query authorization requires separate operation, request and resource review. Policy generation is blocked for the entire request in both conditional modes; a catalog link is evidence, not approval of a grant.",
+        source: "https://servicereference.us-east-1.amazonaws.com/v1/assurance/assurance.json",
+    },
+];
+
 // The pinned action-only Payments and Assurance documents synthesize same-name operations,
-// but do not establish their complete authorization. New SDK mappings must not
+// but do not establish their complete authorization. Refreshed operation links
+// are evidence, not approval of their applicability or concrete scope. New SDK mappings must not
 // turn that incomplete evidence into a usable policy. Keep these exact operations
 // blocked until a separately reviewed source change establishes the full mapping;
 // neither a future catalog change nor conditional opt-in acknowledges that review.
 const BILLING_REVIEW_MESSAGE: &str = "Incomplete operation authorization: the historical action-only SAR does not establish the full requirements for this Payments operation. AWS's operation table also lists aws-portal:ViewPaymentMethods. Policy generation is blocked for the entire request in both conditional modes. Review the operation-level mapping and billing authorization before supplying a separately reviewed policy; no additional billing permission is automatically granted.";
-const ASSURANCE_ROLE_REVIEW_MESSAGE: &str = "Incomplete operation authorization: the historical action-only Assurance SAR omits the operation-level iam:PassRole link. The primary operation record includes iam:PassedToService=assurance.amazonaws.com. Review request applicability and concrete requested role scope before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no PassRole grant, role ARN template or policy condition is inferred.";
+const ASSURANCE_ROLE_REVIEW_MESSAGE: &str = "Unreviewed request-dependent authorization: the Assurance operation record links iam:PassRole with iam:PassedToService=assurance.amazonaws.com, but a catalog link does not establish request applicability. operatorRole and identityStore.config.identityCenterRole (identityStore.identityCenterRole on create) require concrete requested role scope and separate review. SDK request arguments are not retained: explicit, omitted and unresolved role inputs remain unsupported, not permissionless. Policy generation is blocked for the entire request in both conditional modes; no PassRole grant, role ARN template or policy condition is inferred.";
+const ASSURANCE_INVITATION_REVIEW_MESSAGE: &str = "Conflicting operation authorization: the Assurance SAR operation record links iam:PassRole with iam:PassedToService=assurance.amazonaws.com, while the AcceptInvitation API and SDK model accept only environmentArn and document iam:CreateServiceLinkedRole. Neither absent role input nor a concrete environment ARN resolves this evidence conflict. Review the service-linked-role requirements and concrete scope before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no PassRole grant, service-linked-role grant, role ARN template or policy condition is inferred. API evidence: https://docs.aws.amazon.com/assurance/latest/APIReference/API_AcceptInvitation.html";
 const INCOMPLETE_OPERATION_AUTHORIZATION: &[OperationDisposition] = &[
     OperationDisposition {
         service: "assurance",
         operation: "AcceptInvitation",
         kind: "manual_review",
-        message: ASSURANCE_ROLE_REVIEW_MESSAGE,
+        message: ASSURANCE_INVITATION_REVIEW_MESSAGE,
         source: "https://servicereference.us-east-1.amazonaws.com/v1/assurance/assurance.json",
     },
     OperationDisposition {
         service: "assurance",
         operation: "CreateEnvironment",
         kind: "manual_review",
-        message: "Incomplete operation authorization: the historical action-only Assurance SAR omits the operation-level iam:PassRole and assurance:TagResource links. The primary operation record includes iam:PassedToService=assurance.amazonaws.com. Review concrete requested role scope and tagging applicability before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no tags, PassRole grant, role ARN template or policy condition is inferred.",
+        message: "Unreviewed request-dependent authorization: the Assurance operation record links iam:PassRole with iam:PassedToService=assurance.amazonaws.com and assurance:TagResource. operatorRole, identityStore.identityCenterRole and tags are request inputs; explicit, omitted and unresolved values remain unsupported because SDK request arguments are not retained. The IAM guide also documents service-linked-role requirements. Review concrete requested role scope, tagging applicability and dependent authorization before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no tags, PassRole grant, service-linked-role grant, role ARN template or policy condition is inferred.",
         source: "https://servicereference.us-east-1.amazonaws.com/v1/assurance/assurance.json",
     },
     OperationDisposition {
