@@ -51,6 +51,9 @@ struct Args {
     #[arg(long)]
     all: bool,
 
+    #[command(flatten)]
+    deferral: DeferralArgs,
+
     #[arg(long, requires = "all", value_name = "SEMVER")]
     from: Option<String>,
 
@@ -87,6 +90,17 @@ struct Args {
         help = "Ignore valid cached provider analyses and recompute them"
     )]
     refresh_cache: bool,
+}
+
+#[derive(Debug, clap::Args)]
+struct DeferralArgs {
+    #[arg(
+        long,
+        requires = "all",
+        conflicts_with = "versions",
+        help = "Defer only explicitly withheld complete releases and emit a selection report; other errors remain fatal"
+    )]
+    defer_known_withheld: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -126,26 +140,114 @@ fn main() {
 }
 
 fn run() -> GeneratorResult<()> {
-    let mut args = Args::parse();
+    let args = Args::parse();
+    let report_requested = args.deferral.defer_known_withheld;
+    let report = run_generation(args)?;
+    if report_requested {
+        serde_json::to_writer_pretty(io::stdout().lock(), &report)?;
+        println!();
+    }
+    Ok(())
+}
+
+#[derive(Debug, Eq, PartialEq, Serialize)]
+struct DeferredRelease {
+    version: String,
+    code: &'static str,
+    reason: &'static str,
+}
+
+#[derive(Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum GenerationOutcome {
+    Unchanged,
+    Deferred,
+    Prepared,
+    PreparedWithDeferrals,
+}
+
+#[derive(Debug, Serialize)]
+struct GenerationReport {
+    schema_version: u8,
+    outcome: GenerationOutcome,
+    selected_release_count: usize,
+    analysis_candidate_count: usize,
+    prepared_release_count: usize,
+    deferred_releases: Vec<DeferredRelease>,
+}
+
+struct Selection {
+    versions: Vec<Version>,
+    deferred: Vec<DeferredRelease>,
+}
+
+impl Selection {
+    fn new(versions: Vec<Version>, defer_known_withheld: bool) -> GeneratorResult<Self> {
+        let mut selection = Self {
+            versions: Vec::new(),
+            deferred: Vec::new(),
+        };
+        for version in versions {
+            match data::version_admission(&version) {
+                data::VersionAdmission::RequiresAnalysis => selection.versions.push(version),
+                data::VersionAdmission::KnownWithheld { code, reason } => {
+                    if !defer_known_withheld {
+                        return Err(reason.into());
+                    }
+                    selection.deferred.push(DeferredRelease {
+                        version: version.to_string(),
+                        code,
+                        reason,
+                    });
+                }
+            }
+        }
+        Ok(selection)
+    }
+
+    fn report(self, prepared_release_count: usize) -> GenerationReport {
+        let outcome = match (prepared_release_count, self.deferred.is_empty()) {
+            (0, true) => GenerationOutcome::Unchanged,
+            (0, false) => GenerationOutcome::Deferred,
+            (_, true) => GenerationOutcome::Prepared,
+            (_, false) => GenerationOutcome::PreparedWithDeferrals,
+        };
+        GenerationReport {
+            schema_version: 1,
+            outcome,
+            selected_release_count: self.versions.len() + self.deferred.len(),
+            analysis_candidate_count: self.versions.len(),
+            prepared_release_count,
+            deferred_releases: self.deferred,
+        }
+    }
+}
+
+fn run_generation(mut args: Args) -> GeneratorResult<GenerationReport> {
+    if args.deferral.defer_known_withheld && !args.all {
+        return Err("--defer-known-withheld requires --all".into());
+    }
     args.output_dir = absolute_path(&args.output_dir)?;
     args.work_dir = absolute_path(&args.work_dir)?;
     let output_dir = args.output_dir.clone();
-    let selected_versions = select_versions(&args)?;
-    for version in &selected_versions {
-        data::validate_publishable_version(version)?;
-    }
-    fs::create_dir_all(&args.work_dir)?;
+    let selection = Selection::new(select_versions(&args)?, args.deferral.defer_known_withheld)?;
+    // Even a known-only deferral must recover/validate existing input. It must
+    // never conceal a broken transaction, contaminated history or invalid JSON.
     recover_pending_publish(&args.work_dir, &output_dir)?;
 
-    let policy_deferred_versions = args
-        .force
-        .then(|| selected_versions.iter().cloned().collect::<BTreeSet<_>>())
-        .unwrap_or_default();
+    let policy_deferred_versions = if args.force {
+        selection.versions.iter().cloned().collect::<BTreeSet<_>>()
+    } else {
+        BTreeSet::new()
+    };
     let existing_files = load_existing_files(&output_dir, &policy_deferred_versions)?;
-    let pending_versions = select_pending_versions(&existing_files, &selected_versions, args.force);
+    let pending_versions =
+        select_pending_versions(&existing_files, &selection.versions, args.force);
     if pending_versions.is_empty() {
-        return Ok(());
+        return Ok(selection.report(0));
     }
+
+    fs::create_dir_all(&args.work_dir)?;
 
     let mut replacements = BTreeMap::<Version, PathBuf>::new();
     let supported_versions = pending_versions;
@@ -201,7 +303,7 @@ fn run() -> GeneratorResult<()> {
 
     let publish_dir = prepare_publish(&args.work_dir, existing_files, &replacements)?;
     publish_transaction(&publish_dir, &output_dir)?;
-    Ok(())
+    Ok(selection.report(replacements.len()))
 }
 
 fn select_versions(args: &Args) -> GeneratorResult<Vec<Version>> {
@@ -1288,6 +1390,44 @@ fn command_output_with_env(
 mod tests {
     use super::*;
     use data::ApiMethodRefRow;
+
+    #[test]
+    fn deferral_is_explicit_and_does_not_classify_other_versions_as_approved()
+    -> Result<(), Box<dyn Error>> {
+        let versions = vec![
+            Version::new(6, 74, 0),
+            Version::new(6, 75, 0),
+            Version::new(6, 75, 1),
+            Version::new(6, 76, 0),
+        ];
+        assert!(Selection::new(versions.clone(), false).is_err());
+        let selection = Selection::new(versions, true)?;
+        assert_eq!(
+            selection.versions,
+            [
+                Version::new(6, 74, 0),
+                Version::new(6, 75, 1),
+                Version::new(6, 76, 0)
+            ]
+        );
+        assert_eq!(selection.deferred.len(), 1);
+        assert_eq!(selection.deferred[0].version, "6.75.0");
+        assert_eq!(selection.deferred[0].code, "request_scoped_restore");
+        let report = selection.report(1);
+        assert_eq!(report.outcome, GenerationOutcome::PreparedWithDeferrals);
+        assert_eq!(report.selected_release_count, 4);
+        assert_eq!(report.analysis_candidate_count, 3);
+        Ok(())
+    }
+
+    #[test]
+    fn known_only_deferral_is_not_reported_as_an_update() -> Result<(), Box<dyn Error>> {
+        let report = Selection::new(vec![Version::new(6, 75, 0)], true)?.report(0);
+        assert_eq!(report.outcome, GenerationOutcome::Deferred);
+        assert_eq!(report.prepared_release_count, 0);
+        assert_eq!(report.analysis_candidate_count, 0);
+        Ok(())
+    }
 
     #[test]
     fn publish_transaction_replaces_output_directory_as_a_unit() -> Result<(), Box<dyn Error>> {

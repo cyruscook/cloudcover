@@ -56,11 +56,32 @@ pub fn parse_canonical_version(raw: &str) -> Result<Version, String> {
     Ok(version)
 }
 
-pub fn validate_publishable_version(version: &Version) -> Result<(), String> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VersionAdmission {
+    RequiresAnalysis,
+    KnownWithheld {
+        code: &'static str,
+        reason: &'static str,
+    },
+}
+
+/// Classify only an exact reviewed hold; every other version still needs analysis.
+#[must_use]
+pub fn version_admission(version: &Version) -> VersionAdmission {
     if *version == Version::new(6, 75, 0) {
-        return Err("Terraform AWS provider 6.75.0 snapshot is withheld: its create/restore paths require request applicability and an enforced NEW_RESOURCE mode restriction that the flat mapping contract cannot represent; no partial snapshot is supported".to_owned());
+        return VersionAdmission::KnownWithheld {
+            code: "request_scoped_restore",
+            reason: "Terraform AWS provider 6.75.0 snapshot is withheld: its create/restore paths require request applicability and an enforced NEW_RESOURCE mode restriction that the flat mapping contract cannot represent; no partial snapshot is supported",
+        };
     }
-    Ok(())
+    VersionAdmission::RequiresAnalysis
+}
+
+pub fn validate_publishable_version(version: &Version) -> Result<(), String> {
+    match version_admission(version) {
+        VersionAdmission::RequiresAnalysis => Ok(()),
+        VersionAdmission::KnownWithheld { reason, .. } => Err(reason.to_owned()),
+    }
 }
 
 pub fn validate_and_apply_file(

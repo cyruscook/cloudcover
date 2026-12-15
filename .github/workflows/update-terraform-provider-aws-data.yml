@@ -51,9 +51,23 @@ jobs:
         with:
           go-version-file: crates/sdks/cloudcover-terraform-provider-aws/generator/go.mod
 
+      - name: Validate pinned metadata before scheduled discovery
+        if: github.event_name == 'schedule'
+        run: python3 tools/metadata_contracts.py
+
       - name: Generate scheduled stable releases
         if: github.event_name == 'schedule'
-        run: cargo run -p cloudcover-terraform-provider-aws --features generator --bin generate-terraform-provider-aws-data -- --all --from '6.64.0'
+        run: |
+          cargo run -p cloudcover-terraform-provider-aws --features generator --bin generate-terraform-provider-aws-data -- \
+            --all --from '6.64.0' --defer-known-withheld > "$RUNNER_TEMP/terraform-generation-report.json"
+          cat "$RUNNER_TEMP/terraform-generation-report.json"
+          {
+            echo '### Terraform release selection'
+            echo 'Known deferrals remain unsupported. Prepared data still requires all existing validation gates.'
+            echo '```json'
+            cat "$RUNNER_TEMP/terraform-generation-report.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Validate manual selection
         if: github.event_name == 'workflow_dispatch' && inputs.version != '' && (inputs.from != '' || inputs.to != '')

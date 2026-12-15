@@ -77,13 +77,24 @@ any mapping. CLI requests fail with empty stdout, including mixed resources,
 JSON/HCL, both conditional modes, and every lifecycle selection. No apparently
 safe subset is exposed. No public enum, error shape or mapping schema changes.
 
-Generation rejects the exact v6.75 selection before recovery or output writes.
+Default generation rejects the exact v6.75 selection before recovery or output writes.
 Shared Rust data validation also rejects that version even if restore evidence
 is missing or a false unsupported marker is supplied. Any future flat mapping
 containing RestoreFromDbBackup is rejected as a complete snapshot, including an
 ambiguous service spelling. This is enforced for raw inputs, cached snapshots,
 replacements and the standalone Go analyzer's JSON output. Metadata contracts
 check the same boundary. Nothing silently drops the reachable API call.
+
+Scheduled discovery explicitly uses `--all --defer-known-withheld`. The same
+typed admission rule defers the complete v6.75 release and reports `deferred`
+when no snapshot is prepared. It does not claim that the latest provider is
+supported. Manual exact selection and default `--all` stay strict. Deferral
+first checks the recorded metadata manifests without rewriting them, and
+still validates existing data and recovery state; corrupt inputs, unknown
+restore evidence, discovery failures and analysis/publication faults remain
+errors. Other selected releases still undergo full analysis and atomic output
+validation. The existing manifest, tests and publication gates remain required;
+the selection report never authorizes a push or a partial release.
 
 | Public surface | Result after this patch |
 | --- | --- |
