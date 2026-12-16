@@ -33,6 +33,10 @@ No new DataSubscription authorization, dependent action or condition is inferred
 Both generators preflight the complete selection before analysis or output
 replacement. A mixed selection containing a held release fails; it does not
 publish safe-looking partial output or silently fall back to an older release.
+The Terraform generator checks the resolved Go module request against the same
+holds before selecting a compatible snapshot. Unavailable, unheld versions keep
+the existing newest-not-newer fallback. The cache identity includes these hold
+bounds so analyses made under an earlier decision cannot bypass the handoff.
 JS latest-mode error skipping occurs after this preflight and cannot swallow it.
 Go also rejects contaminated existing histories before writing any service.
 

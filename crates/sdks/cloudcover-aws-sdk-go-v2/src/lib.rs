@@ -1,5 +1,9 @@
 use std::iter::FusedIterator;
 
+/// Shared release holds for downstream generators selecting SDK snapshots.
+#[cfg(feature = "generator")]
+pub mod admission;
+
 #[allow(dead_code)]
 #[cfg(test)]
 #[path = "../build.rs"]

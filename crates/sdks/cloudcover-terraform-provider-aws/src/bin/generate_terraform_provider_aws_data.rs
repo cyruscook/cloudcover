@@ -25,7 +25,7 @@ use data::{
 };
 
 const PROVIDER_REPOSITORY: &str = "https://github.com/hashicorp/terraform-provider-aws";
-const SNAPSHOT_FORMAT_VERSION: &str = "3";
+const SNAPSHOT_FORMAT_VERSION: &str = "4";
 const ANALYZER_SOURCE: &[u8] = include_bytes!("../../generator/main.go");
 const ANALYZER_MODULE: &[u8] = include_bytes!("../../generator/go.mod");
 const ANALYZER_SUMS: &[u8] = include_bytes!("../../generator/go.sum");
@@ -759,6 +759,11 @@ fn analyzer_fingerprint() -> GeneratorResult<String> {
     ANALYZER_SOURCE.hash(&mut hasher);
     ANALYZER_MODULE.hash(&mut hasher);
     ANALYZER_SUMS.hash(&mut hasher);
+    // Cached analyses must not outlive the admission decision used at handoff.
+    for hold in cloudcover_aws_sdk_go_v2::admission::holds()? {
+        hold.package.hash(&mut hasher);
+        hold.from_version.hash(&mut hasher);
+    }
     AWS_SDK_GO_V1_MODULE_PATH.hash(&mut hasher);
     for version in cloudcover_aws_sdk_go_v1::sdk_versions() {
         version.hash(&mut hasher);
@@ -1002,7 +1007,8 @@ fn validate_sdk_paginator_parity(rows: &[AwsSdkGoMapping]) -> GeneratorResult<()
 }
 
 /// Select the newest generated SDK snapshot not newer than the provider's
-/// resolved module. Return an error if no indexed snapshot is compatible.
+/// resolved module. An explicit hold on that request forbids older fallback.
+/// Return an error if no indexed snapshot is compatible.
 fn sdk_data_version(module_path: &str, requested_version: &str) -> GeneratorResult<&'static str> {
     let requested = Version::parse(requested_version)?;
     if module_path == AWS_SDK_GO_V1_MODULE_PATH {
@@ -1013,6 +1019,7 @@ fn sdk_data_version(module_path: &str, requested_version: &str) -> GeneratorResu
             None,
         );
     }
+    cloudcover_aws_sdk_go_v2::admission::check(module_path, &requested)?;
     let versions = cloudcover_aws_sdk_go_v2::service_versions(module_path)
         .ok_or_else(|| format!("AWS Go SDK service module {module_path} is not indexed"))?;
     sdk_versions_not_newer_than(
@@ -1717,6 +1724,25 @@ mod tests {
             "{error}"
         );
         Ok(())
+    }
+
+    #[test]
+    fn sdk_data_version_rejects_held_requests_before_compatibility_selection() {
+        for (module, held) in [
+            ("marketplacereporting", "1.17.0"),
+            ("partnercentralanalytics", "1.0.0"),
+        ] {
+            let module = format!("{AWS_SDK_SERVICE_MODULE_PREFIX}{module}");
+            for version in [held, "99.0.0"] {
+                let error = sdk_data_version(&module, version).unwrap_err();
+                assert!(
+                    error.to_string().starts_with(&format!(
+                        "SDK release admission blocked: {module}@{version}:"
+                    )),
+                    "{error}"
+                );
+            }
+        }
     }
 
     #[test]
