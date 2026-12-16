@@ -77,7 +77,8 @@ any mapping. CLI requests fail with empty stdout, including mixed resources,
 JSON/HCL, both conditional modes, and every lifecycle selection. No apparently
 safe subset is exposed. No public enum, error shape or mapping schema changes.
 
-Default generation rejects the exact v6.75 selection before recovery or output writes.
+Default generation recovers interrupted publication, then rejects the exact
+v6.75 selection before analysis.
 Shared Rust data validation also rejects that version even if restore evidence
 is missing or a false unsupported marker is supplied. Any future flat mapping
 containing RestoreFromDbBackup is rejected as a complete snapshot, including an

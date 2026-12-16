@@ -118,6 +118,44 @@ fn scheduled_deferral_is_a_reported_no_update_and_manual_defaults_stay_strict()
 }
 
 #[test]
+fn interrupted_publication_recovers_before_discovery_or_selection_failure()
+-> Result<(), Box<dyn Error>> {
+    for (case, args, diagnostic) in [
+        (
+            "fault",
+            ["--all", "--defer-known-withheld"],
+            "controlled discovery failure",
+        ),
+        (
+            "held",
+            ["--version", "6.75.0"],
+            "6.75.0 snapshot is withheld",
+        ),
+    ] {
+        let f = Fixture::new()?;
+        let before = fs::read(f.output.join("6.74.0.json"))?;
+        let backup = f.root.path().join(".data.publish-backup-test");
+        let candidate = f.root.path().join(".data.publish-candidate-test");
+        fs::rename(&f.output, &backup)?;
+        fs::create_dir(&candidate)?;
+        fs::write(candidate.join("6.74.0.json"), &before)?;
+        let staged = f.work.join("publish-interrupted/data");
+        fs::create_dir_all(&staged)?;
+        fs::write(staged.join("6.74.0.json"), &before)?;
+
+        let result = f.run(case, &args)?;
+        assert_eq!(result.status.code(), Some(1));
+        assert_eq!(result.stdout, Vec::<u8>::new());
+        assert!(String::from_utf8_lossy(&result.stderr).contains(diagnostic));
+        assert_eq!(fs::read(f.output.join("6.74.0.json"))?, before);
+        assert!(!candidate.exists());
+        assert!(!backup.exists());
+        assert_eq!(fs::read_dir(&f.work)?.count(), 0);
+    }
+    Ok(())
+}
+
+#[test]
 fn discovery_and_new_version_analysis_faults_stay_red() -> Result<(), Box<dyn Error>> {
     for case in ["fault", "empty", "future"] {
         let f = Fixture::new()?;

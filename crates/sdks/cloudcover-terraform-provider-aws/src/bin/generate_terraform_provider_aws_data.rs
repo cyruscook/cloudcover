@@ -230,10 +230,10 @@ fn run_generation(mut args: Args) -> GeneratorResult<GenerationReport> {
     args.output_dir = absolute_path(&args.output_dir)?;
     args.work_dir = absolute_path(&args.work_dir)?;
     let output_dir = args.output_dir.clone();
-    let selection = Selection::new(select_versions(&args)?, args.deferral.defer_known_withheld)?;
-    // Even a known-only deferral must recover/validate existing input. It must
-    // never conceal a broken transaction, contaminated history or invalid JSON.
+    // Recover local publication before discovery or selection can fail. Recovery
+    // does not create a work directory for a no-op or known-only deferral.
     recover_pending_publish(&args.work_dir, &output_dir)?;
+    let selection = Selection::new(select_versions(&args)?, args.deferral.defer_known_withheld)?;
 
     let policy_deferred_versions = if args.force {
         selection.versions.iter().cloned().collect::<BTreeSet<_>>()
