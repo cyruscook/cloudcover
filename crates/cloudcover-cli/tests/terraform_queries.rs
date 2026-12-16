@@ -127,6 +127,76 @@ fn reachable_child_query_rejects_the_whole_cli_request() -> Result<(), Box<dyn E
 }
 
 #[test]
+fn historical_mapping_keeps_list_queries_rejected_and_managed_reads_supported()
+-> Result<(), Box<dyn Error>> {
+    let fixture = Fixture::new()?;
+    fixture.write(
+        "main.tf",
+        "resource \"aws_iam_user\" \"user\" { name = \"example\" }\n",
+    )?;
+    for version in ["6.74.0"] {
+        fixture.write(".terraform.lock.hcl", &format!("provider \"registry.terraform.io/hashicorp/aws\" {{\n version = \"{version}\"\n hashes = []\n}}\n"))?;
+        for format in ["json", "terraform"] {
+            for conditional in [false, true] {
+                let mut command = Command::new(env!("CARGO_BIN_EXE_cloudcover"));
+                command.args([
+                    "policy",
+                    "--language",
+                    "terraform",
+                    "--lifecycle",
+                    "read",
+                    "--format",
+                    format,
+                ]);
+                if conditional {
+                    command.arg("--include-conditional");
+                }
+                let output = command.arg(&fixture.0).output()?;
+                assert!(
+                    output.status.success(),
+                    "{}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+                assert!(String::from_utf8_lossy(&output.stdout).contains("iam:GetUser"));
+            }
+        }
+    }
+    // The SDK mapping is a reference API. Terraform CLI list analysis remains
+    // unsupported; it must not turn these corrected mappings into partial success.
+    for (filename, contents) in [
+        (
+            "users.tfquery.hcl",
+            "list \"aws_iam_user\" \"users\" { provider = aws }",
+        ),
+        (
+            "users.tfquery.json",
+            r#"{"list":{"aws_iam_user":{"users":{}}}}"#,
+        ),
+        (
+            "users.tf",
+            "list \"aws_iam_user\" \"users\" { provider = aws }",
+        ),
+    ] {
+        for mixed in [true, false] {
+            if !mixed {
+                fs::remove_file(fixture.0.join("main.tf"))?;
+            }
+            fixture.write(filename, contents)?;
+            assert_rejected(&fixture.0, filename)?;
+            if filename.contains(".tfquery.") {
+                assert_rejected(&fixture.0.join(filename), filename)?;
+            }
+            fs::remove_file(fixture.0.join(filename))?;
+        }
+        fixture.write(
+            "main.tf",
+            "resource \"aws_iam_user\" \"user\" { name = \"example\" }\n",
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
 fn managed_only_json_and_ignored_queries_preserve_exact_cli_output() -> Result<(), Box<dyn Error>> {
     let fixture = Fixture::new()?;
     fixture.write("main.tf", "resource \"aws_s3_bucket\" \"root\" {}\n")?;
@@ -166,7 +236,6 @@ fn managed_only_json_and_ignored_queries_preserve_exact_cli_output() -> Result<(
     }
     Ok(())
 }
-
 #[test]
 fn default_and_explicit_go_paths_keep_ignoring_terraform_query_files() -> Result<(), Box<dyn Error>>
 {
