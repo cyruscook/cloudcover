@@ -42,8 +42,12 @@ jobs:
         with:
           go-version: '1.26.x'
 
+      - name: Generate scheduled stable service proposal
+        if: github.event_name == 'schedule'
+        run: cargo run -p cloudcover-aws-sdk-go-v2 --features generator --bin generate-aws-sdk-go-v2-data -- --all --defer-known-withheld
+
       - name: Generate all stable service releases
-        if: github.event_name == 'schedule' || inputs.tag == ''
+        if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
         run: cargo run -p cloudcover-aws-sdk-go-v2 --features generator --bin generate-aws-sdk-go-v2-data -- --all
 
       - name: Generate manually selected service release

@@ -1,3 +1,4 @@
+use super::admission;
 use std::collections::BTreeMap;
 
 use semver::Version;
@@ -69,6 +70,10 @@ pub fn validate_and_apply_file(
 
     let mut versions = Vec::with_capacity(file.releases.len());
     for release in &mut file.releases {
+        admission::check(
+            &file.module_path,
+            &parse_canonical_version(&release.module_version)?,
+        )?;
         let version = validate_and_apply_release(release, state)?;
         if versions.last().is_some_and(|previous| previous >= &version) {
             return Err(format!(

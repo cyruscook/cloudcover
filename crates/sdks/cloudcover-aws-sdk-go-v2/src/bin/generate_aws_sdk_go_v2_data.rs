@@ -12,13 +12,15 @@ use std::{
 
 use clap::{ArgGroup, Parser};
 use semver::Version;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 
+#[path = "../admission.rs"]
+mod admission;
 #[path = "../data.rs"]
 mod data;
 
-use data::{ApiMethodRefRow, MappingState, SdkDataFile, SdkDataRelease};
+use data::{ApiMethodRefRow, CompactMappingRow, MappingState, SdkDataFile, SdkDataRelease};
 
 const SDK_REPOSITORY: &str = "https://github.com/aws/aws-sdk-go-v2";
 const SDK_MODULE_PREFIX: &str = "github.com/aws/aws-sdk-go-v2/service/";
@@ -30,6 +32,7 @@ const SDK_MODULE_PREFIX: &str = "github.com/aws/aws-sdk-go-v2/service/";
     disable_version_flag = true,
     group = ArgGroup::new("selection").required(true).args(["tags", "all", "latest"])
 )]
+#[allow(clippy::struct_excessive_bools)] // Independent CLI flags; Clap enforces valid combinations.
 struct Args {
     #[arg(
         long = "tag",
@@ -67,6 +70,9 @@ struct Args {
     repository_dir: Option<PathBuf>,
     #[arg(long)]
     force: bool,
+    #[arg(long, requires = "all", conflicts_with_all = ["tags", "latest", "force"],
+        help = "Scheduled proposal: retain shipped histories and report known whole-release holds")]
+    defer_known_withheld: bool,
 }
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -102,7 +108,7 @@ struct LegacySdkDataFile {
     module_path: String,
     module_version: String,
     remove: Vec<(String, String, String)>,
-    upsert: Vec<(String, String, String, Vec<(String, String)>)>,
+    upsert: Vec<CompactMappingRow>,
 }
 
 #[derive(Deserialize)]
@@ -131,15 +137,28 @@ fn run() -> GeneratorResult<()> {
         .repository_dir
         .map(|path| absolute_path(&path))
         .transpose()?;
+    ensure_command_available("git")?;
+    let selected = select_releases(&args)?;
+    let (admitted, mut report) = admit_selection(selected, args.defer_known_withheld)?;
+    // Validate every retained history, even for a known-only no-op.
+    let existing = load_existing(&args.output_dir)?;
+    report.prepared_release_count = admitted
+        .iter()
+        .filter(|r| {
+            existing
+                .get(&r.module_path)
+                .is_none_or(|s| !s.releases.contains_key(&r.version))
+        })
+        .count();
+    if args.defer_known_withheld && report.prepared_release_count == 0 {
+        println!("{}", serde_json::to_string(&report)?);
+        return Ok(());
+    }
     fs::create_dir_all(&args.output_dir)?;
     fs::create_dir_all(&args.work_dir)?;
-
-    ensure_command_available("git")?;
     ensure_command_available("go")?;
-    let selected = select_releases(&args)?;
-    let existing = load_existing(&args.output_dir)?;
     let mut releases_by_service = BTreeMap::<String, BTreeSet<ServiceRelease>>::new();
-    for release in selected {
+    for release in admitted {
         releases_by_service
             .entry(release.module_path.clone())
             .or_default()
@@ -169,9 +188,17 @@ fn run() -> GeneratorResult<()> {
     let module_cache = args.work_dir.join("go-mod-cache");
     fs::create_dir_all(&module_cache)?;
 
+    let mut prepared = Vec::new();
     for (module_path, releases) in releases_by_service {
         let service = service_name(&module_path)?;
         let existing_service = existing.get(&module_path);
+        if args.defer_known_withheld
+            && releases
+                .iter()
+                .all(|r| existing_service.is_some_and(|s| s.releases.contains_key(&r.version)))
+        {
+            continue;
+        }
         let mut analyzed = analyze_missing_releases(
             &releases,
             existing_service,
@@ -180,19 +207,80 @@ fn run() -> GeneratorResult<()> {
             &module_cache,
             args.repository_dir.as_deref(),
         )?;
+        if args.defer_known_withheld && analyzed.values().any(MappingState::is_empty) {
+            return Err("scheduled SDK analysis returned empty mappings".into());
+        }
         let output_releases =
             rewrite_releases(&releases, existing_service, &mut analyzed, args.force)?;
         let file = SdkDataFile {
             module_path,
             releases: output_releases,
         };
+        prepared.push((service, file));
+    }
+    // Finish all analysis/validation before replacing the first service file.
+    // Publication retains the existing per-file atomic IO boundary.
+    for (service, file) in prepared {
         persist_data_file(&args.output_dir, &service, &file)?;
         let legacy_dir = args.output_dir.join(&service);
         if legacy_dir.is_dir() {
             fs::remove_dir_all(legacy_dir)?;
         }
     }
+    if args.defer_known_withheld {
+        println!("{}", serde_json::to_string(&report)?);
+    }
     Ok(())
+}
+
+fn admit_selection(
+    selected: Vec<ServiceRelease>,
+    defer_known_withheld: bool,
+) -> GeneratorResult<(Vec<ServiceRelease>, SelectionReport)> {
+    let mut report = SelectionReport {
+        schema_version: 1,
+        selected_release_count: selected.len(),
+        prepared_release_count: 0,
+        deferred_release_count: 0,
+        deferred_releases: Vec::new(),
+        deferred_preview_truncated: false,
+    };
+    let mut admitted = Vec::new();
+    // Only a validated policy match is a deferral; never classify error text.
+    for release in selected {
+        if defer_known_withheld
+            && let Some(reason) = admission::held_reason(&release.module_path, &release.version)?
+        {
+            report.deferred_release_count += 1;
+            if report.deferred_releases.len() < 100 {
+                report.deferred_releases.push(DeferredRelease {
+                    tag: release.tag,
+                    reason,
+                });
+            } else {
+                report.deferred_preview_truncated = true;
+            }
+        } else {
+            admission::check(&release.module_path, &release.version)?;
+            admitted.push(release);
+        }
+    }
+    Ok((admitted, report))
+}
+
+#[derive(Serialize)]
+struct DeferredRelease {
+    tag: String,
+    reason: &'static str,
+}
+#[derive(Serialize)]
+struct SelectionReport {
+    schema_version: u32,
+    selected_release_count: usize,
+    prepared_release_count: usize,
+    deferred_release_count: usize,
+    deferred_releases: Vec<DeferredRelease>,
+    deferred_preview_truncated: bool,
 }
 
 // Replay original history independently: successor deltas are relative to their
@@ -245,12 +333,54 @@ fn select_releases(args: &Args) -> GeneratorResult<Vec<ServiceRelease>> {
             None,
         )?;
         let stdout = String::from_utf8(output.stdout)?;
-        let discovered = stdout
-            .lines()
-            .filter_map(|line| line.split_once('\t').map(|(_, reference)| reference))
-            .filter_map(|reference| reference.strip_prefix("refs/tags/"))
-            .filter_map(|tag| parse_service_tag(tag).ok())
-            .collect::<Vec<_>>();
+        let mut discovered = Vec::new();
+        for line in stdout.lines() {
+            if !args.defer_known_withheld {
+                if let Some((_, reference)) = line.split_once('\t')
+                    && let Some(tag) = reference.strip_prefix("refs/tags/")
+                    && let Ok(release) = parse_service_tag(tag)
+                {
+                    discovered.push(release);
+                }
+                continue;
+            }
+            let (oid, reference) = line
+                .split_once('\t')
+                .ok_or("invalid SDK discovery record")?;
+            if ![40, 64].contains(&oid.len()) || !oid.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("invalid SDK discovery object identity".into());
+            }
+            let tag = reference
+                .strip_prefix("refs/tags/")
+                .ok_or("invalid SDK discovery reference")?;
+            match parse_service_tag(tag) {
+                Ok(release) => discovered.push(release),
+                Err(error) => {
+                    // These are outside the existing public stable-service scope.
+                    // Malformed versions/nested unknown namespaces remain errors.
+                    let excluded = tag
+                        .strip_prefix("service/")
+                        .and_then(|raw| raw.rsplit_once("/v"))
+                        .and_then(|(service, raw)| {
+                            let internal = service.strip_prefix("internal/");
+                            let name = internal.unwrap_or(service);
+                            if name.is_empty() || name.contains('/') {
+                                return None;
+                            }
+                            Version::parse(raw)
+                                .ok()
+                                .map(|v| (internal.is_some(), raw, v))
+                        })
+                        .is_some_and(|(internal, raw, v)| {
+                            v.to_string() == raw
+                                && (internal || !v.pre.is_empty() || !v.build.is_empty())
+                        });
+                    if !excluded {
+                        return Err(error);
+                    }
+                }
+            }
+        }
         if args.latest {
             let mut latest = BTreeMap::<String, ServiceRelease>::new();
             for release in discovered {
@@ -295,6 +425,7 @@ fn parse_service_tag(tag: &str) -> GeneratorResult<ServiceRelease> {
     })
 }
 
+#[allow(clippy::too_many_lines)] // Read and validate both retained legacy and compact histories.
 fn load_existing(output_dir: &Path) -> GeneratorResult<ExistingServices> {
     let mut services = ExistingServices::new();
     if !output_dir.exists() {
@@ -330,14 +461,21 @@ fn load_existing(output_dir: &Path) -> GeneratorResult<ExistingServices> {
                     return Err(format!("{}: wrong module path", version_path.display()).into());
                 }
                 let version = data::parse_canonical_version(&file.module_version)?;
-                target.releases.insert(
-                    version,
-                    ExistingRelease::Delta(SdkDataRelease {
-                        module_version: file.module_version,
-                        remove: file.remove,
-                        upsert: file.upsert,
-                    }),
-                );
+                admission::check(&module_path, &version)?;
+                if target
+                    .releases
+                    .insert(
+                        version,
+                        ExistingRelease::Delta(SdkDataRelease {
+                            module_version: file.module_version,
+                            remove: file.remove,
+                            upsert: file.upsert,
+                        }),
+                    )
+                    .is_some()
+                {
+                    return Err("ambiguous existing SDK release".into());
+                }
             }
             continue;
         }
@@ -347,11 +485,16 @@ fn load_existing(output_dir: &Path) -> GeneratorResult<ExistingServices> {
         let file: SdkDataFile = serde_json::from_str(&fs::read_to_string(&path)?)
             .map_err(|error| format!("{}: invalid JSON: {error}", path.display()))?;
         let module_path = file.module_path.clone();
+        let service = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or("invalid SDK data filename")?;
+        let expected = format!("{SDK_MODULE_PREFIX}{service}");
         let mut validated_file = file.clone();
         let mut validation_state = MappingState::new();
         let versions = data::validate_and_apply_file(
             &mut validated_file,
-            Some(&module_path),
+            Some(&expected),
             &mut validation_state,
         )
         .map_err(|error| format!("{}: {error}", path.display()))?;
@@ -368,13 +511,32 @@ fn load_existing(output_dir: &Path) -> GeneratorResult<ExistingServices> {
         let mut state = MappingState::new();
         data::validate_and_apply_release(&mut snapshot, &mut state)
             .map_err(|error| format!("{}: {error}", path.display()))?;
-        target
+        if target
             .releases
-            .insert(versions[0].clone(), ExistingRelease::Snapshot(state));
+            .insert(versions[0].clone(), ExistingRelease::Snapshot(state))
+            .is_some()
+        {
+            return Err("ambiguous existing SDK release".into());
+        }
         for (release, version) in releases.zip(versions.into_iter().skip(1)) {
-            target
+            if target
                 .releases
-                .insert(version, ExistingRelease::Delta(release));
+                .insert(version, ExistingRelease::Delta(release))
+                .is_some()
+            {
+                return Err("ambiguous existing SDK release".into());
+            }
+        }
+    }
+    for service in services.values() {
+        let mut state = MappingState::new();
+        for release in service.releases.values() {
+            match release {
+                ExistingRelease::Snapshot(snapshot) => state = snapshot.clone(),
+                ExistingRelease::Delta(delta) => {
+                    data::validate_and_apply_release(&mut delta.clone(), &mut state)?;
+                }
+            }
         }
     }
     Ok(services)
@@ -458,7 +620,7 @@ fn analyze_missing_releases(
     }
 
     let worker_count = thread::available_parallelism()
-        .map_or(1, |parallelism| parallelism.get())
+        .map_or(1, std::num::NonZeroUsize::get)
         .min(pending.len());
     let chunk_size = pending.len().div_ceil(worker_count);
     let (sender, receiver) = mpsc::channel();
@@ -613,6 +775,12 @@ fn remove_extracted_service(service_dir: &Path) -> GeneratorResult<()> {
 }
 
 fn persist_data_file(output_dir: &Path, service: &str, file: &SdkDataFile) -> GeneratorResult<()> {
+    for release in &file.releases {
+        admission::check(
+            &file.module_path,
+            &data::parse_canonical_version(&release.module_version)?,
+        )?;
+    }
     let path = output_dir.join(format!("{service}.json"));
     let mut temporary = NamedTempFile::new_in(output_dir)?;
     serde_json::to_writer_pretty(temporary.as_file_mut(), file)?;

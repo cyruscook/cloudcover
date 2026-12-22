@@ -25,7 +25,7 @@ use data::{
 };
 
 const PROVIDER_REPOSITORY: &str = "https://github.com/hashicorp/terraform-provider-aws";
-const SNAPSHOT_FORMAT_VERSION: &str = "3";
+const SNAPSHOT_FORMAT_VERSION: &str = "4";
 const ANALYZER_SOURCE: &[u8] = include_bytes!("../../generator/main.go");
 const ANALYZER_MODULE: &[u8] = include_bytes!("../../generator/go.mod");
 const ANALYZER_SUMS: &[u8] = include_bytes!("../../generator/go.sum");
@@ -50,6 +50,9 @@ struct Args {
 
     #[arg(long)]
     all: bool,
+
+    #[command(flatten)]
+    deferral: DeferralArgs,
 
     #[arg(long, requires = "all", value_name = "SEMVER")]
     from: Option<String>,
@@ -89,6 +92,17 @@ struct Args {
     refresh_cache: bool,
 }
 
+#[derive(Debug, clap::Args)]
+struct DeferralArgs {
+    #[arg(
+        long,
+        requires = "all",
+        conflicts_with = "versions",
+        help = "Defer only explicitly withheld complete releases and emit a selection report; other errors remain fatal"
+    )]
+    defer_known_withheld: bool,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 struct ApiMethodRef {
     service: &'static str,
@@ -126,23 +140,114 @@ fn main() {
 }
 
 fn run() -> GeneratorResult<()> {
-    let mut args = Args::parse();
+    let args = Args::parse();
+    let report_requested = args.deferral.defer_known_withheld;
+    let report = run_generation(args)?;
+    if report_requested {
+        serde_json::to_writer_pretty(io::stdout().lock(), &report)?;
+        println!();
+    }
+    Ok(())
+}
+
+#[derive(Debug, Eq, PartialEq, Serialize)]
+struct DeferredRelease {
+    version: String,
+    code: &'static str,
+    reason: &'static str,
+}
+
+#[derive(Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum GenerationOutcome {
+    Unchanged,
+    Deferred,
+    Prepared,
+    PreparedWithDeferrals,
+}
+
+#[derive(Debug, Serialize)]
+struct GenerationReport {
+    schema_version: u8,
+    outcome: GenerationOutcome,
+    selected_release_count: usize,
+    analysis_candidate_count: usize,
+    prepared_release_count: usize,
+    deferred_releases: Vec<DeferredRelease>,
+}
+
+struct Selection {
+    versions: Vec<Version>,
+    deferred: Vec<DeferredRelease>,
+}
+
+impl Selection {
+    fn new(versions: Vec<Version>, defer_known_withheld: bool) -> GeneratorResult<Self> {
+        let mut selection = Self {
+            versions: Vec::new(),
+            deferred: Vec::new(),
+        };
+        for version in versions {
+            match data::version_admission(&version) {
+                data::VersionAdmission::RequiresAnalysis => selection.versions.push(version),
+                data::VersionAdmission::KnownWithheld { code, reason } => {
+                    if !defer_known_withheld {
+                        return Err(reason.into());
+                    }
+                    selection.deferred.push(DeferredRelease {
+                        version: version.to_string(),
+                        code,
+                        reason,
+                    });
+                }
+            }
+        }
+        Ok(selection)
+    }
+
+    fn report(self, prepared_release_count: usize) -> GenerationReport {
+        let outcome = match (prepared_release_count, self.deferred.is_empty()) {
+            (0, true) => GenerationOutcome::Unchanged,
+            (0, false) => GenerationOutcome::Deferred,
+            (_, true) => GenerationOutcome::Prepared,
+            (_, false) => GenerationOutcome::PreparedWithDeferrals,
+        };
+        GenerationReport {
+            schema_version: 1,
+            outcome,
+            selected_release_count: self.versions.len() + self.deferred.len(),
+            analysis_candidate_count: self.versions.len(),
+            prepared_release_count,
+            deferred_releases: self.deferred,
+        }
+    }
+}
+
+fn run_generation(mut args: Args) -> GeneratorResult<GenerationReport> {
+    if args.deferral.defer_known_withheld && !args.all {
+        return Err("--defer-known-withheld requires --all".into());
+    }
     args.output_dir = absolute_path(&args.output_dir)?;
     args.work_dir = absolute_path(&args.work_dir)?;
     let output_dir = args.output_dir.clone();
-    fs::create_dir_all(&args.work_dir)?;
+    // Recover local publication before discovery or selection can fail. Recovery
+    // does not create a work directory for a no-op or known-only deferral.
     recover_pending_publish(&args.work_dir, &output_dir)?;
+    let selection = Selection::new(select_versions(&args)?, args.deferral.defer_known_withheld)?;
 
-    let selected_versions = select_versions(&args)?;
-    let policy_deferred_versions = args
-        .force
-        .then(|| selected_versions.iter().cloned().collect::<BTreeSet<_>>())
-        .unwrap_or_default();
+    let policy_deferred_versions = if args.force {
+        selection.versions.iter().cloned().collect::<BTreeSet<_>>()
+    } else {
+        BTreeSet::new()
+    };
     let existing_files = load_existing_files(&output_dir, &policy_deferred_versions)?;
-    let pending_versions = select_pending_versions(&existing_files, &selected_versions, args.force);
+    let pending_versions =
+        select_pending_versions(&existing_files, &selection.versions, args.force);
     if pending_versions.is_empty() {
-        return Ok(());
+        return Ok(selection.report(0));
     }
+
+    fs::create_dir_all(&args.work_dir)?;
 
     let mut replacements = BTreeMap::<Version, PathBuf>::new();
     let supported_versions = pending_versions;
@@ -198,7 +303,7 @@ fn run() -> GeneratorResult<()> {
 
     let publish_dir = prepare_publish(&args.work_dir, existing_files, &replacements)?;
     publish_transaction(&publish_dir, &output_dir)?;
-    Ok(())
+    Ok(selection.report(replacements.len()))
 }
 
 fn select_versions(args: &Args) -> GeneratorResult<Vec<Version>> {
@@ -637,10 +742,11 @@ fn load_snapshot(path: &Path, version: &Version) -> GeneratorResult<Snapshot> {
 }
 
 fn validate_snapshot_policy(
-    _version: &Version,
+    version: &Version,
     state: &MappingState,
     unsupported_reason: Option<TerraformProviderAwsUnsupportedReason>,
 ) -> Result<(), String> {
+    data::validate_publishable_version(version)?;
     if unsupported_reason.is_some() {
         return Ok(());
     }
@@ -653,6 +759,11 @@ fn analyzer_fingerprint() -> GeneratorResult<String> {
     ANALYZER_SOURCE.hash(&mut hasher);
     ANALYZER_MODULE.hash(&mut hasher);
     ANALYZER_SUMS.hash(&mut hasher);
+    // Cached analyses must not outlive the admission decision used at handoff.
+    for hold in cloudcover_aws_sdk_go_v2::admission::holds()? {
+        hold.package.hash(&mut hasher);
+        hold.from_version.hash(&mut hasher);
+    }
     AWS_SDK_GO_V1_MODULE_PATH.hash(&mut hasher);
     for version in cloudcover_aws_sdk_go_v1::sdk_versions() {
         version.hash(&mut hasher);
@@ -760,6 +871,7 @@ fn validate_mapping_counts(
 }
 
 fn validate_api_operation_name(service: &str, name: &str) -> Result<(), String> {
+    data::validate_terraform_authorization(service, name)?;
     let forbidden_exact = matches!(
         name,
         "String" | "Validate" | "New" | "newClient" | "NormalizeBucketLocation"
@@ -895,7 +1007,8 @@ fn validate_sdk_paginator_parity(rows: &[AwsSdkGoMapping]) -> GeneratorResult<()
 }
 
 /// Select the newest generated SDK snapshot not newer than the provider's
-/// resolved module. Return an error if no indexed snapshot is compatible.
+/// resolved module. An explicit hold on that request forbids older fallback.
+/// Return an error if no indexed snapshot is compatible.
 fn sdk_data_version(module_path: &str, requested_version: &str) -> GeneratorResult<&'static str> {
     let requested = Version::parse(requested_version)?;
     if module_path == AWS_SDK_GO_V1_MODULE_PATH {
@@ -906,6 +1019,7 @@ fn sdk_data_version(module_path: &str, requested_version: &str) -> GeneratorResu
             None,
         );
     }
+    cloudcover_aws_sdk_go_v2::admission::check(module_path, &requested)?;
     let versions = cloudcover_aws_sdk_go_v2::service_versions(module_path)
         .ok_or_else(|| format!("AWS Go SDK service module {module_path} is not indexed"))?;
     sdk_versions_not_newer_than(
@@ -1285,6 +1399,44 @@ mod tests {
     use data::ApiMethodRefRow;
 
     #[test]
+    fn deferral_is_explicit_and_does_not_classify_other_versions_as_approved()
+    -> Result<(), Box<dyn Error>> {
+        let versions = vec![
+            Version::new(6, 74, 0),
+            Version::new(6, 75, 0),
+            Version::new(6, 75, 1),
+            Version::new(6, 76, 0),
+        ];
+        assert!(Selection::new(versions.clone(), false).is_err());
+        let selection = Selection::new(versions, true)?;
+        assert_eq!(
+            selection.versions,
+            [
+                Version::new(6, 74, 0),
+                Version::new(6, 75, 1),
+                Version::new(6, 76, 0)
+            ]
+        );
+        assert_eq!(selection.deferred.len(), 1);
+        assert_eq!(selection.deferred[0].version, "6.75.0");
+        assert_eq!(selection.deferred[0].code, "request_scoped_restore");
+        let report = selection.report(1);
+        assert_eq!(report.outcome, GenerationOutcome::PreparedWithDeferrals);
+        assert_eq!(report.selected_release_count, 4);
+        assert_eq!(report.analysis_candidate_count, 3);
+        Ok(())
+    }
+
+    #[test]
+    fn known_only_deferral_is_not_reported_as_an_update() -> Result<(), Box<dyn Error>> {
+        let report = Selection::new(vec![Version::new(6, 75, 0)], true)?.report(0);
+        assert_eq!(report.outcome, GenerationOutcome::Deferred);
+        assert_eq!(report.prepared_release_count, 0);
+        assert_eq!(report.analysis_candidate_count, 0);
+        Ok(())
+    }
+
+    #[test]
     fn publish_transaction_replaces_output_directory_as_a_unit() -> Result<(), Box<dyn Error>> {
         let root = TempDir::new()?;
         let output = root.path().join("data");
@@ -1575,6 +1727,25 @@ mod tests {
     }
 
     #[test]
+    fn sdk_data_version_rejects_held_requests_before_compatibility_selection() {
+        for (module, held) in [
+            ("marketplacereporting", "1.17.0"),
+            ("partnercentralanalytics", "1.0.0"),
+        ] {
+            let module = format!("{AWS_SDK_SERVICE_MODULE_PREFIX}{module}");
+            for version in [held, "99.0.0"] {
+                let error = sdk_data_version(&module, version).unwrap_err();
+                assert!(
+                    error.to_string().starts_with(&format!(
+                        "SDK release admission blocked: {module}@{version}:"
+                    )),
+                    "{error}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn sdk_data_version_selects_supported_release() -> Result<(), Box<dyn Error>> {
         const MODULE_PATH: &str = "github.com/aws/aws-sdk-go-v2/service/s3";
 
@@ -1756,6 +1927,58 @@ mod tests {
             error.contains("forbidden helper API operation test.String"),
             "{error}"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn cached_or_replacement_restore_snapshots_cannot_publish() -> Result<(), Box<dyn Error>> {
+        for version in [Version::new(6, 75, 0), Version::new(6, 76, 0)] {
+            let work = TempDir::new()?;
+            let path = work.path().join(format!("{version}.json"));
+            let file = PermissionDataFile {
+                provider_version: version.to_string(),
+                unsupported_reason: None,
+                remove: vec![],
+                upsert: vec![(
+                    "resource".to_owned(),
+                    "aws_example".to_owned(),
+                    "create".to_owned(),
+                    vec![
+                        ("s3".to_owned(), "GetObject".to_owned()),
+                        (
+                            "timestream-influxdb".to_owned(),
+                            "RestoreFromDbBackup".to_owned(),
+                        ),
+                    ],
+                )],
+            };
+            fs::write(&path, serde_json::to_vec(&file)?)?;
+            assert!(load_snapshot(&path, &version).is_err());
+            assert!(
+                prepare_publish(
+                    work.path(),
+                    BTreeMap::new(),
+                    &BTreeMap::from([(version.clone(), path)])
+                )
+                .is_err()
+            );
+            assert!(load_existing_files(work.path(), &BTreeSet::from([version])).is_err());
+        }
+        // The exact withheld version also rejects an apparently ordinary cached
+        // state: removing the branch is not evidence that create is supported.
+        let state = MappingState::from([(
+            (
+                "resource".to_owned(),
+                "aws_s3_bucket".to_owned(),
+                "read".to_owned(),
+            ),
+            vec![ApiMethodRefRow {
+                service: "s3".to_owned(),
+                name: "GetObject".to_owned(),
+            }],
+        )]);
+        assert!(validate_snapshot_policy(&Version::new(6, 75, 0), &state, None).is_err());
+        assert!(validate_snapshot_policy(&Version::new(6, 74, 0), &state, None).is_ok());
         Ok(())
     }
 

@@ -15,7 +15,7 @@ import (
 	"golang.org/x/tools/go/ssa"
 )
 
-// Controlled, executable fixtures model the reviewed v6.74.0 SDK list protocol;
+// Controlled, executable fixtures model the reviewed v6.74.0/v6.75.0 list protocol;
 // SDK clients only record calls. They never contact AWS. Actual provider-source
 // generation is separately bound by the source receipts in main.go.
 func TestSDKListTagsStateAndTypedFallback(t *testing.T) {
@@ -285,7 +285,7 @@ func TestSourceEvidenceMustMatchEveryFile(t *testing.T) {
 func TestReviewedProviderSourceReceipt(t *testing.T) {
 	root := os.Getenv("CLOUDCOVER_TEST_PROVIDER_DIR")
 	if root == "" {
-		t.Skip("set CLOUDCOVER_TEST_PROVIDER_DIR to the v6.74.0 analysis checkout")
+		t.Skip("set CLOUDCOVER_TEST_PROVIDER_DIR to a reviewed analysis checkout")
 	}
 	spec := entrypointSpec{kind: "list_resource", packagePath: providerModulePath + "/internal/service/iam", factory: "newUserResourceAsListResource", typeName: "aws_iam_user", tagResourceType: "User"}
 	if !reviewedUserListTagsAlreadySet(root, spec) {
@@ -379,6 +379,8 @@ func TestUntaggedListRecognitionIsNarrow(t *testing.T) {
 	for _, spec := range []entrypointSpec{
 		{kind: "list_resource", packagePath: providerModulePath + "/internal/service/devopsagent", factory: "newAssetFileResourceAsListResource", typeName: "aws_devopsagent_asset_file", tagMetadataOmitted: true},
 		{kind: "list_resource", packagePath: providerModulePath + "/internal/service/pinpointsmsvoicev2", factory: "newProtectConfigurationAssociationResourceAsListResource", typeName: "aws_pinpointsmsvoicev2_protect_configuration_association", tagMetadataOmitted: true},
+		{kind: "list_resource", packagePath: providerModulePath + "/internal/service/ec2", factory: "newEBSEncryptionByDefaultResourceAsListResource", typeName: "aws_ebs_encryption_by_default", tagMetadataOmitted: true},
+		{kind: "list_resource", packagePath: providerModulePath + "/internal/service/efs", factory: "newMountTargetResourceAsListResource", typeName: "aws_efs_mount_target", tagMetadataOmitted: true},
 	} {
 		if !isReviewedUntaggedListSpec(spec) {
 			t.Fatalf("reviewed omitted-Tags registration rejected: %#v", spec)

@@ -48,6 +48,20 @@ when `read` is selected. The selection covers provider operations for the
 configuration. Terraform backend access and state locking need separate
 permissions.
 
+Terraform AWS provider v6.75.0 mappings are withheld entirely. Its InfluxDB
+create handlers can restore from a backup, but the public flat API-list contract
+cannot retain request applicability or enforce the provider's `NEW_RESOURCE`
+restriction. Version lookup and policy generation reject v6.75, including mixed
+requests and every lifecycle selection. The snapshot is absent from packaged JSON,
+Rust mappings and the data browser; source generation refuses to publish it.
+No subset of that version is presented as supported.
+
+Use a genuinely matching supported provider release, or author and review the
+v6.75 policy separately. Do not relabel a v6.75 configuration as an older version.
+For an actual restore, explicitly set `restore_mode = "NEW_RESOURCE"` and enforce
+`timestream-influxdb:RestoreMode = NEW_RESOURCE` on a concrete backup ARN.
+See the [publication boundary and source review](docs/terraform-675-source-review.md).
+
 Use `--format terraform` to write a Terraform `aws_iam_policy_document` data
 source in HCL. The same lifecycle selection applies.
 
@@ -146,6 +160,7 @@ automation PR; runs with no data changes do not create a commit or PR.
 | AWS SDK JavaScript/TypeScript v3 | 06:57 | All stable current and historical client package releases |
 
 Run these workflows from the repository's Actions tab using **Run workflow**.
-Go v2 skips already recorded releases. Go v1 and JavaScript/TypeScript regenerate
-their complete histories because their generators replace the output file.
+Scheduled Go v2 and JavaScript/TypeScript updates retain recorded histories and
+report known withheld releases separately; manual generation remains strict.
+Go v1 regenerates its complete history because its generator replaces the output.
 JavaScript and TypeScript share the same SDK mapping data and update workflow.
