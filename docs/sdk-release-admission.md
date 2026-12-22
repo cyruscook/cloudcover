@@ -30,14 +30,17 @@ No new DataSubscription authorization, dependent action or condition is inferred
 
 ## Failure behavior
 
-Both generators preflight the complete selection before analysis or output
-replacement. A mixed selection containing a held release fails; it does not
+Normal/manual generators preflight the complete selection before analysis or
+output replacement. A mixed selection containing a held release fails; it does not
 publish safe-looking partial output or silently fall back to an older release.
 The Terraform generator checks the resolved Go module request against the same
 holds before selecting a compatible snapshot. Unavailable, unheld versions keep
 the existing newest-not-newer fallback. The cache identity includes these hold
 bounds so analyses made under an earlier decision cannot bypass the handoff.
 JS latest-mode error skipping occurs after this preflight and cannot swallow it.
+The scheduled JS proposal path retains its separate shipped-history baseline:
+known held releases are reported as whole-release deferrals, never included in
+the proposed carrier. Unknown faults still fail before output replacement.
 Go also rejects contaminated existing histories before writing any service.
 
 Raw-history validation and static builds reject a held version even if its
@@ -67,8 +70,10 @@ metadata validation and verified Cargo builds reject the four candidate releases
 The source PR itself contains only the unchanged historical data; its two actual
 package payloads can be checked with the command above. Existing CI validation
 will reject #117/#118 after this source boundary lands, pending a separately
-reviewed disposition or explicit withholding of the four releases. No workflow
-or write-token step is changed here.
+reviewed disposition or explicit withholding of the four releases. The Terraform workflow handles only its typed known-release deferral as a
+successful no-update outcome. Unexpected faults remain failures; write-token
+steps and permissions are unchanged. The already merged JS scheduled path is
+retained.
 
 There is no universal protection for arbitrary raw JSON readers or a hand-built
 archive used without admission. In the tested Cargo version, failed verification
