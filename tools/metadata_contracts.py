@@ -112,6 +112,7 @@ def manifest(directory):
             stream.update((json.dumps([identity, raw, status, snapshot_hash], separators=(',', ':'))+'\n').encode())
     sources = {p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
     extractor_files = sorted([p for p in (directory/'generator').rglob('*') if p.is_file() and 'node_modules' not in p.parts] + list((directory/'src/bin').glob('*.rs')) + ([directory/'src/data.rs'] if (directory/'src/data.rs').exists() else []))
+    extractor_files += [directory/'release-admission.json'] if (directory/'release-admission.json').exists() else []
     extractors = {p.relative_to(directory).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in extractor_files}
     return {'schema_version': 1, 'sdk_identity': directory.name, 'sources': sources,
         'extractor_sources': extractors, 'source_identity': 'legacy: exact upstream release names retained in histories',

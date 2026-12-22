@@ -51,6 +51,13 @@ releases, `--package-history NAME` for all stable releases of one package, and
 `--output PATH` to write a separate data file. Each invocation replaces its output;
 use `--all` for the checked-in inventory to retain all other packages.
 
+To append exact releases while retaining the full inventory, use
+`--baseline PATH --package NAME@VERSION --output PATH`. This mode requires
+schema v2 and every shipped history unchanged. It accepts only newer complete
+releases, preserves other packages, and rejects held releases or contaminated
+baselines before replacing output. Without `--baseline`, replacement behavior
+is unchanged. Selection does not establish semantic review or authorize publication.
+
 Generator fixtures retain published package modules with inline source maps
 removed, plus their exact tarball URL and SHA-256. The analyzer and CLI regression
 fixture uses real pinned SDK dependencies. To run it locally:

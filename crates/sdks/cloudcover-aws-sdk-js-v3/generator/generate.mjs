@@ -5,10 +5,14 @@
  * unavailable in the repository history.
  */
 import { gunzipSync } from "node:zlib";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { inspectFiles, compareMappings } from "./mappings.mjs";
 import { openSourceRepository } from "./source-repository.mjs";
+
+import { assertAdmitted } from "./admission.mjs";
+
+import { validateBaseline, extendBaseline, requireShippedHistories } from "./baseline.mjs";
 
 const REGISTRY = "https://registry.npmjs.org";
 
@@ -17,18 +21,24 @@ function usage() {
     `--latest generates the latest published version of every current @aws-sdk/client-* package and @aws-sdk/lib-dynamodb using AWS SDK Git source.\n` +
     `--all generates every stable published version of current and historical supported packages using AWS SDK Git source.\n` +
     `--package-history generates every stable version of the named package from npm (or CLOUDCOVER_AWS_SDK_REPOSITORY).\n` +
+    `--baseline PATH retains a validated complete inventory while appending exact --package releases.\n` +
     `--package accepts an exact package/version, for example @aws-sdk/client-s3@3.XXX.X.`;
 }
 
 function parseArguments(argv) {
   const packages = [];
   const histories = [];
+  let baseline;
   let latest = false;
   let all = false;
   let output = resolve(import.meta.dirname, "../data/mappings.json");
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
-    if (argument === "--latest") {
+    if (argument === "--baseline") {
+      const path = argv[++index];
+      if (!path || path.startsWith("--")) throw new Error("--baseline requires PATH");
+      baseline = resolve(path);
+    } else if (argument === "--latest") {
       latest = true;
     } else if (argument === "--all") {
       all = true;
@@ -58,7 +68,8 @@ function parseArguments(argv) {
   if (!latest && !all && packages.length === 0 && histories.length === 0) {
     throw new Error("select --latest, --all, --package-history, or at least one --package");
   }
-  return { latest, all, output, packages, histories };
+  if (baseline && (latest || all || histories.length || !packages.length)) throw new Error("--baseline requires exact --package selections only");
+  return { latest, all, output, packages, histories, baseline };
 }
 
 async function json(url) {
@@ -188,6 +199,8 @@ function packageHistory(packageName, snapshots) {
 
 async function run() {
   const options = parseArguments(process.argv.slice(2));
+  const baseline = options.baseline ? validateBaseline(JSON.parse(await readFile(options.baseline, "utf8"))) : null;
+  if (baseline) requireShippedHistories(baseline, JSON.parse(await readFile(new URL("../data/mappings.json", import.meta.url), "utf8")));
   const sourceRepository = options.latest || options.all || process.env.CLOUDCOVER_AWS_SDK_REPOSITORY
     ? await openSourceRepository({
       repository: process.env.CLOUDCOVER_AWS_SDK_REPOSITORY,
@@ -207,6 +220,8 @@ async function run() {
       process.stderr.write(`selected ${requested.size} exact npm package releases\n`);
     }
     const packages = [...requested.values()].sort(comparePackageVersions);
+    // Reject the entire selection before inspection, latest-mode skipping or writes.
+    for (const item of packages) assertAdmitted(item);
     const histories = [];
     let releaseCount = 0;
     const byPackage = Map.groupBy(packages, (item) => item.package);
@@ -232,7 +247,7 @@ async function run() {
       releaseCount += snapshots.length;
       process.stderr.write(`${packageName}: ${snapshots.length} releases (${releaseCount}/${packages.length})\n`);
     }
-    const data = {
+    let data = {
       schema_version: 2,
       provenance: {
         registry: REGISTRY,
@@ -240,6 +255,7 @@ async function run() {
       },
       packages: histories,
     };
+    if (baseline) data = extendBaseline(baseline, data);
     await mkdir(dirname(options.output), { recursive: true });
     const temporary = `${options.output}.tmp`;
     await writeFile(temporary, `${JSON.stringify(data, null, 2)}\n`);
