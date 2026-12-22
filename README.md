@@ -160,6 +160,7 @@ automation PR; runs with no data changes do not create a commit or PR.
 | AWS SDK JavaScript/TypeScript v3 | 06:57 | All stable current and historical client package releases |
 
 Run these workflows from the repository's Actions tab using **Run workflow**.
-Go v2 skips already recorded releases. Go v1 and JavaScript/TypeScript regenerate
-their complete histories because their generators replace the output file.
+Scheduled Go v2 and JavaScript/TypeScript updates retain recorded histories and
+report known withheld releases separately; manual generation remains strict.
+Go v1 regenerates its complete history because its generator replaces the output.
 JavaScript and TypeScript share the same SDK mapping data and update workflow.

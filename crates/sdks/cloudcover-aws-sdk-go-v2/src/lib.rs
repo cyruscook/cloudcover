@@ -4,7 +4,8 @@ use std::iter::FusedIterator;
 #[cfg(feature = "generator")]
 pub mod admission;
 
-#[allow(dead_code)]
+// Exercise the standalone build reader as well as the feature-gated library reader.
+#[allow(dead_code, clippy::duplicate_mod)]
 #[cfg(test)]
 #[path = "../build.rs"]
 mod build;

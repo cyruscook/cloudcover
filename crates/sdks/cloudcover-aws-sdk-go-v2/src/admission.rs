@@ -47,20 +47,37 @@ fn policy() -> Result<&'static Policy, String> {
         .map_err(Clone::clone)
 }
 
-pub fn check(package: &str, version: &Version) -> Result<(), String> {
+pub(crate) fn held_reason(
+    package: &str,
+    version: &Version,
+) -> Result<Option<&'static str>, String> {
     for hold in holds()? {
         if hold.package == package
             && version >= &Version::parse(&hold.from_version).map_err(|e| e.to_string())?
         {
-            return Err(format!(
-                "SDK release admission blocked: {package}@{version}: {}",
-                hold.reason
-            ));
+            return Ok(Some(&hold.reason));
         }
+    }
+    Ok(None)
+}
+
+/// Reject a package/version covered by a whole-release hold.
+///
+/// # Errors
+/// Returns an error for an invalid policy or a held release.
+pub fn check(package: &str, version: &Version) -> Result<(), String> {
+    if let Some(reason) = held_reason(package, version)? {
+        return Err(format!(
+            "SDK release admission blocked: {package}@{version}: {reason}"
+        ));
     }
     Ok(())
 }
 
+/// Return the validated whole-release policy.
+///
+/// # Errors
+/// Returns an error if the embedded policy is invalid.
 pub fn holds() -> Result<&'static [Hold], String> {
     Ok(&policy()?.holds)
 }
