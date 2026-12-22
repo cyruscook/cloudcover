@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5](https://github.com/cyruscook/cloudcover/compare/cloudcover-site-data-v0.5.4...cloudcover-site-data-v0.5.5) - 2026-12-22
+
+### Other
+
+- Enforce atomic release admission and report known Terraform deferrals ([#128](https://github.com/cyruscook/cloudcover/pull/128))
+
 ## [0.5.3](https://github.com/cyruscook/cloudcover/compare/cloudcover-site-data-v0.5.2...cloudcover-site-data-v0.5.3) - 2026-12-12
 
 ### Other
