@@ -1,3 +1,4 @@
+import { compareMappings } from "./mappings.mjs";
 import { assertAdmitted } from "./admission.mjs";
 
 function exact(value, keys) {
@@ -80,8 +81,9 @@ export function extendBaseline(baseline, additions) {
     const state = replay(old), first = added.releases[0];
     if (first.remove.length) throw new Error("addition must start with a full snapshot");
     const next = new Map(first.upsert.map(row => [key(row.receiver, row.method), row]));
-    const remove = [...state.keys()].filter(k => !next.has(k)).map(k => JSON.parse(k));
-    const upsert = [...next].filter(([k, row]) => !state.has(k) || signature(state.get(k)) !== signature(row)).map(([, row]) => row);
+    const remove = [...state.keys()].filter(k => !next.has(k)).map(k => JSON.parse(k))
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || a[1].localeCompare(b[1]));
+    const upsert = [...next].filter(([k, row]) => !state.has(k) || signature(state.get(k)) !== signature(row)).map(([, row]) => row).sort(compareMappings);
     old.releases.push({ version: first.version, remove, upsert }, ...structuredClone(added.releases.slice(1)));
   }
   result.packages.sort((a, b) => a.package.localeCompare(b.package));

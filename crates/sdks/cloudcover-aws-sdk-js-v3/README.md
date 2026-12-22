@@ -56,7 +56,12 @@ To append exact releases while retaining the full inventory, use
 schema v2 and every shipped history unchanged. It accepts only newer complete
 releases, preserves other packages, and rejects held releases or contaminated
 baselines before replacing output. Without `--baseline`, replacement behavior
-is unchanged. Selection does not establish semantic review or authorize publication.
+is unchanged. `--scheduled` uses the shipped inventory as its baseline, selects
+only new releases, and reports known whole-release deferrals separately. It fails
+on missing or invalid evidence instead of skipping unavailable new releases.
+A deferral-only run leaves the carrier untouched. The scheduled workflow uses
+this mode; manual generation stays strict. Selection does not establish semantic
+review or authorize publication.
 
 Generator fixtures retain published package modules with inline source maps
 removed, plus their exact tarball URL and SHA-256. The analyzer and CLI regression

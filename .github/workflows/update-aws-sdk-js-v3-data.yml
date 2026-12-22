@@ -46,9 +46,17 @@ jobs:
       - name: Test JavaScript SDK generator
         run: npm test --prefix crates/sdks/cloudcover-aws-sdk-js-v3/generator
 
-      # The generator replaces the output file, so always retain all release history.
-      - name: Generate all stable package releases
-        run: node crates/sdks/cloudcover-aws-sdk-js-v3/generator/generate.mjs --all
+      # Scheduled proposals retain shipped histories and explicitly defer known holds.
+      # Manual generation remains strict: any held selection fails the whole request.
+      - name: Generate stable package proposal
+        env:
+          GENERATION_EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$GENERATION_EVENT" = schedule ]; then
+            node crates/sdks/cloudcover-aws-sdk-js-v3/generator/generate.mjs --scheduled
+          else
+            node crates/sdks/cloudcover-aws-sdk-js-v3/generator/generate.mjs --all
+          fi
 
       - name: Refresh metadata manifests
         run: python3 tools/metadata_contracts.py --write

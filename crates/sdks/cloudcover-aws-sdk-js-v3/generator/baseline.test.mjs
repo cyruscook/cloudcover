@@ -40,3 +40,13 @@ test('real exact-package CLI extends complete baseline; old replacement mode sta
  writeFileSync(output,'sentinel');const incomplete=structuredClone(base);incomplete.packages.shift();writeFileSync(baseline,JSON.stringify(incomplete));r=run(['--baseline',baseline,'--package','@aws-sdk/lib-dynamodb@99.0.0']);assert.equal(r.status,1);assert.match(r.stderr,/every shipped history/);assert.equal(readFileSync(output,'utf8'),'sentinel');
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('rebased first delta has the same canonical order as ordinary generation',()=>{
+ const base=carrier('@aws-sdk/client-example','1.0.0','z');
+ base.packages[0].releases[0].upsert.push(row('a'),{...row('Read'),receiver:'Z'});
+ const added=carrier('@aws-sdk/client-example','1.0.1','y');
+ added.packages[0].releases[0].upsert.push(row('b'),{...row('Read'),receiver:'A'});
+ const delta=extendBaseline(base,added).packages[0].releases[1];
+ assert.deepEqual(delta.remove,[[null,'a'],[null,'z'],['Z','Read']]);
+ assert.deepEqual(delta.upsert.map(r=>[r.receiver,r.method]),[['A','Read'],[null,'b'],[null,'y']]);
+});
