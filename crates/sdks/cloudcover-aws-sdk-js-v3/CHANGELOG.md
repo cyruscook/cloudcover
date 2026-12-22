@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-js-v3-v0.5.4...cloudcover-aws-sdk-js-v3-v0.5.5) - 2026-12-22
+
+### Other
+
+- Enforce atomic release admission and report known Terraform deferrals ([#128](https://github.com/cyruscook/cloudcover/pull/128))
+- Preserve JS histories and defer held scheduled releases ([#133](https://github.com/cyruscook/cloudcover/pull/133))
+
 ## [0.5.1](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-js-v3-v0.5.0...cloudcover-aws-sdk-js-v3-v0.5.1) - 2026-12-03
 
 ### Other
