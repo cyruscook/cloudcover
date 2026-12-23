@@ -358,23 +358,27 @@ fn select_releases(args: &Args) -> GeneratorResult<Vec<ServiceRelease>> {
                 Err(error) => {
                     // These are outside the existing public stable-service scope.
                     // Malformed versions/nested unknown namespaces remain errors.
-                    let excluded = tag
-                        .strip_prefix("service/")
-                        .and_then(|raw| raw.rsplit_once("/v"))
-                        .and_then(|(service, raw)| {
-                            let internal = service.strip_prefix("internal/");
-                            let name = internal.unwrap_or(service);
-                            if name.is_empty() || name.contains('/') {
-                                return None;
-                            }
-                            Version::parse(raw)
-                                .ok()
-                                .map(|v| (internal.is_some(), raw, v))
-                        })
-                        .is_some_and(|(internal, raw, v)| {
-                            v.to_string() == raw
-                                && (internal || !v.pre.is_empty() || !v.build.is_empty())
-                        });
+                    // Upstream go.mod identifies this exact preview as an internal
+                    // testing module, not a public service. Do not generalize to
+                    // other nested modules or future versions without evidence.
+                    let excluded = tag == "service/bedrockruntime/internal/testing/v1.0.0-preview"
+                        || tag
+                            .strip_prefix("service/")
+                            .and_then(|raw| raw.rsplit_once("/v"))
+                            .and_then(|(service, raw)| {
+                                let internal = service.strip_prefix("internal/");
+                                let name = internal.unwrap_or(service);
+                                if name.is_empty() || name.contains('/') {
+                                    return None;
+                                }
+                                Version::parse(raw)
+                                    .ok()
+                                    .map(|v| (internal.is_some(), raw, v))
+                            })
+                            .is_some_and(|(internal, raw, v)| {
+                                v.to_string() == raw
+                                    && (internal || !v.pre.is_empty() || !v.build.is_empty())
+                            });
                     if !excluded {
                         return Err(error);
                     }
