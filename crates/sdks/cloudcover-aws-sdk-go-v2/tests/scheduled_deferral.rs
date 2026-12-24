@@ -53,15 +53,21 @@ case "$1" in
     fi
     if [ "$TEST_CASE" = malformed ]; then echo 'not a git record'; exit 0; fi
     if [ "$TEST_CASE" = unknown-nested ]; then printf '%040d\trefs/tags/service/other/internal/testing/v1.0.0-preview\n' 0; exit 0; fi
-    if [ "$TEST_CASE" = changed-testing-version ]; then printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v1.0.1-preview\n' 0; exit 0; fi
-    if [ "$TEST_CASE" = stable-testing-version ]; then printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v1.0.0\n' 0; exit 0; fi
+    if [ "$TEST_CASE" = public-nested ]; then printf '%040d\trefs/tags/service/bedrockruntime/public/testing/v1.0.0\n' 0; exit 0; fi
+    if [ "$TEST_CASE" = invalid-testing-version ]; then printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v1.0.0-preview.01\n' 0; exit 0; fi
+    if [ "$TEST_CASE" = incompatible-testing-major ]; then printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v2.0.0\n' 0; exit 0; fi
     if [ "$TEST_CASE" = invalid-tag ]; then printf '%040d\trefs/tags/service/s3/vbad\n' 0; exit 0; fi
     if [ "$TEST_CASE" = empty ]; then exit 0; fi
     printf '%040d\trefs/tags/service/marketplacereporting/v1.17.0\n' 0
     printf '%040d\trefs/tags/service/partnercentralanalytics/v1.0.0\n' 0
     printf '%040d\trefs/tags/service/s3/v1.1.0-rc.1\n' 0
     printf '%040d\trefs/tags/service/internal/s3shared/v1.0.0\n' 0
+    printf '%040d\trefs/tags/service/s3/internal/configtesting/v0.1.0\n' 0
+    printf '%040d\trefs/tags/service/s3/internal/configtesting/v1.1.4\n' 0
     printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v1.0.0-preview\n' 0
+    printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v1.0.0-preview.1\n' 0
+    printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v1.0.1-preview\n' 0
+    printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v1.0.0\n' 0
     if [ "$TEST_CASE" != known-only ]; then printf '%040d\trefs/tags/service/s3/v1.0.1\n' 0; fi
     if [ "$TEST_CASE" = fatal-late ]; then printf '%040d\trefs/tags/service/zzz/v1.0.0\n' 0; fi ;;
   *) echo 'unexpected controlled git invocation' >&2; exit 91 ;;
@@ -192,8 +198,9 @@ exec "$TEST_GENERATOR" "$@" --output-dir "$TEST_OUTPUT" --work-dir "$TEST_WORK"
         "malformed",
         "invalid-tag",
         "unknown-nested",
-        "changed-testing-version",
-        "stable-testing-version",
+        "public-nested",
+        "invalid-testing-version",
+        "incompatible-testing-major",
         "empty",
         "discovery-fault",
         "fatal-late",
