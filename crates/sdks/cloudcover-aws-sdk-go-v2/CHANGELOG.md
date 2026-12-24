@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.6](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-go-v2-v0.5.5...cloudcover-aws-sdk-go-v2-v0.5.6) - 2026-12-24
+
+### Fixed
+
+- identify reviewed internal Go modules across versions ([#137](https://github.com/cyruscook/cloudcover/pull/137))
+- exclude reviewed Go SDK internal testing preview ([#135](https://github.com/cyruscook/cloudcover/pull/135))
+
 ## [0.5.5](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-go-v2-v0.5.4...cloudcover-aws-sdk-go-v2-v0.5.5) - 2026-12-22
 
 ### Other
