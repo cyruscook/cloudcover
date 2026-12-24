@@ -358,10 +358,8 @@ fn select_releases(args: &Args) -> GeneratorResult<Vec<ServiceRelease>> {
                 Err(error) => {
                     // These are outside the existing public stable-service scope.
                     // Malformed versions/nested unknown namespaces remain errors.
-                    // Upstream go.mod identifies this exact preview as an internal
-                    // testing module, not a public service. Do not generalize to
-                    // other nested modules or future versions without evidence.
-                    let excluded = tag == "service/bedrockruntime/internal/testing/v1.0.0-preview"
+                    // Only these exact nested modules have reviewed non-public evidence.
+                    let excluded = is_known_nested_internal_tag(tag)
                         || tag
                             .strip_prefix("service/")
                             .and_then(|raw| raw.rsplit_once("/v"))
@@ -408,6 +406,25 @@ fn select_releases(args: &Args) -> GeneratorResult<Vec<ServiceRelease>> {
         return Err("no stable AWS service releases matched the selection".into());
     }
     Ok(releases.into_iter().collect())
+}
+
+// Tagged upstream go.mod files declare these exact internal testing modules.
+// The unsuffixed Go module path supports v0/v1, including prereleases, but
+// not arbitrary build metadata or a v2+ module requiring a new path review.
+fn is_known_nested_internal_tag(tag: &str) -> bool {
+    tag.strip_prefix("service/")
+        .and_then(|raw| raw.rsplit_once("/v"))
+        .filter(|(module, _)| {
+            matches!(
+                *module,
+                "bedrockruntime/internal/testing" | "s3/internal/configtesting"
+            )
+        })
+        .map(|(_, raw)| raw)
+        .and_then(|raw| Version::parse(raw).ok().map(|version| (raw, version)))
+        .is_some_and(|(raw, version)| {
+            version.to_string() == raw && version.major <= 1 && version.build.is_empty()
+        })
 }
 
 fn parse_service_tag(tag: &str) -> GeneratorResult<ServiceRelease> {
@@ -852,6 +869,47 @@ fn path_arg(path: &Path) -> GeneratorResult<&str> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn internal_testing_module_identity_and_versions_are_exact() {
+        for version in [
+            "0.1.0",
+            "1.0.0-preview",
+            "1.0.0-preview.1",
+            "1.0.1-preview",
+            "1.0.0",
+        ] {
+            let tag = format!("service/bedrockruntime/internal/testing/v{version}");
+            assert!(is_known_nested_internal_tag(&tag), "{tag}");
+            assert!(
+                parse_service_tag(&tag).is_err(),
+                "not a public service: {tag}"
+            );
+        }
+        for version in ["0.1.0", "1.0.0", "1.1.4"] {
+            let tag = format!("service/s3/internal/configtesting/v{version}");
+            assert!(is_known_nested_internal_tag(&tag), "{tag}");
+            assert!(parse_service_tag(&tag).is_err());
+        }
+        for tag in [
+            "service/s3/internal/configtestingextra/v1.0.0",
+            "service/s3/internal/configtesting/v2.0.0",
+            "service/s3/public/configtesting/v1.0.0",
+            "service/other/internal/testing/v1.0.0-preview.1",
+            "service/bedrockruntime/public/testing/v1.0.0",
+            "service/bedrockruntime/internal/testingextra/v1.0.0",
+            "service/bedrockruntime/internal/testing/v2.0.0",
+            "service/bedrockruntime/internal/testing/v1.0",
+            "service/bedrockruntime/internal/testing/v01.0.0",
+            "service/bedrockruntime/internal/testing/v1.0.0-preview.01",
+            "service/bedrockruntime/internal/testing/v1.0.0+build",
+            "service/bedrockruntime/internal/testing/v1.0.0/path",
+            "service/bedrockruntime/v1.50.1",
+        ] {
+            assert!(!is_known_nested_internal_tag(tag), "{tag}");
+        }
+        assert!(parse_service_tag("service/bedrockruntime/v1.50.1").is_ok());
+    }
 
     fn state(names: &[&str]) -> MappingState {
         names
