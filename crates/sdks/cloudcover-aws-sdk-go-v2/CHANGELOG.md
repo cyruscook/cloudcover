@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.8](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-go-v2-v0.5.7...cloudcover-aws-sdk-go-v2-v0.5.8) - 2026-12-25
+
+### Other
+
+- Restore missing historical SageMaker HTTP/2 operation evidence ([#140](https://github.com/cyruscook/cloudcover/pull/140))
+
 ## [0.5.7](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-go-v2-v0.5.6...cloudcover-aws-sdk-go-v2-v0.5.7) - 2026-12-25
 
 ### Fixed
