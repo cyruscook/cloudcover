@@ -144,6 +144,12 @@ func isClientReceiver(expression ast.Expr) bool {
 	}
 }
 
+// Generated standard and HTTP/2 event-stream clients use the same literal
+// operation argument position. Do not match arbitrary invoke* helper names.
+func isOperationDispatcher(name string) bool {
+	return name == "invokeOperation" || name == "invokeEventStreamOperation"
+}
+
 func operationFromClientMethod(function *ast.FuncDecl) (string, bool, error) {
 	receiver := receiverVariableName(function.Recv)
 	if receiver == "" || function.Body == nil {
@@ -165,7 +171,7 @@ func operationFromClientMethod(function *ast.FuncDecl) (string, bool, error) {
 			return true
 		}
 		selector, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || selector.Sel.Name != "invokeOperation" {
+		if !ok || !isOperationDispatcher(selector.Sel.Name) {
 			return true
 		}
 		callReceiver, ok := selector.X.(*ast.Ident)
@@ -647,9 +653,12 @@ func edgeToMapping(edge *callgraph.Edge, packagePath, service string) (mappingRo
 	if callerPackage.Pkg.Path() != packagePath {
 		return mappingRow{}, false, nil
 	}
-	if calleePackage.Pkg.Path() != packagePath || callee.Name() != "invokeOperation" {
+	if calleePackage.Pkg.Path() != packagePath || !isOperationDispatcher(callee.Name()) {
 		// Paginator NextPage methods are handled from their generated source
 		// because their request call is indirect through an interface.
+		return mappingRow{}, false, nil
+	}
+	if _, ok := clientReceiverName(callee.Signature); !ok {
 		return mappingRow{}, false, nil
 	}
 	if !caller.Object().Exported() {

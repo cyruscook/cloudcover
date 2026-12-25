@@ -303,3 +303,87 @@ func (c *Client) Broken(ctx context.Context, params any) (any, error) {
 		})
 	}
 }
+
+func TestCapturedHTTP2EventStreamRelease(t *testing.T) {
+	t.Parallel()
+	const module = "github.com/aws/aws-sdk-go-v2/service/sagemakerruntimehttp2"
+	rows, err := loadFastServiceRows(filepath.Join("testdata", "sagemakerruntimehttp2-v1.9.8"), module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Package != module || rows[0].Receiver != "Client" ||
+		rows[0].Method != "InvokeEndpointWithBidirectionalStream" ||
+		!slices.Equal(rows[0].APIMethods, []apiMethod{{Service: "sagemaker", Name: "InvokeEndpointWithBidirectionalStream"}}) {
+		t.Fatalf("captured public HTTP/2 operation lost or misidentified: %#v", rows)
+	}
+}
+
+func TestEventStreamDispatchKeepsLiteralAndReceiverGuards(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, body string
+		wantRows   int
+		wantError  bool
+	}{
+		{"exact dispatch", `c.invokeEventStreamOperation(ctx, "WireOperation", params)`, 1, false},
+		{"other receiver", `other.invokeEventStreamOperation(ctx, "NotOurOperation", params)`, 0, false},
+		{"unknown helper", `c.invokeOtherOperation(ctx, "NotReviewed", params)`, 0, false},
+		{"lookalike helper", `c.invokeEventStreamOperationExtra(ctx, "NotReviewed", params)`, 0, false},
+		{"nested function", `f := func() { c.invokeEventStreamOperation(ctx, "NotDirect", params) }; _ = f`, 0, false},
+		{"missing argument", `c.invokeEventStreamOperation(ctx, params)`, 0, true},
+		{"wrong argument", `c.invokeEventStreamOperation(ctx, params, "WrongPosition")`, 0, true},
+		{"dynamic operation", `c.invokeEventStreamOperation(ctx, operation, params)`, 0, true},
+		{"empty operation", `c.invokeEventStreamOperation(ctx, "", params)`, 0, true},
+		{"multiple dispatches", `c.invokeOperation(ctx, "One", params); c.invokeEventStreamOperation(ctx, "Two", params)`, 0, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			source := "package example\ntype Client struct{}\nfunc (c *Client) UserMethod(ctx, params any) {" + test.body + "}\n"
+			if err := os.WriteFile(filepath.Join(dir, "api.go"), []byte(source), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			writeSigningNameSource(t, dir, "example")
+			rows, err := loadFastServiceRows(dir, "example")
+			if (err != nil) != test.wantError {
+				t.Fatalf("rows=%#v error=%v", rows, err)
+			}
+			if !test.wantError && len(rows) != test.wantRows {
+				t.Fatalf("rows=%#v, want %d", rows, test.wantRows)
+			}
+			if test.wantRows == 1 && (rows[0].Method != "UserMethod" || rows[0].APIMethods[0].Name != "WireOperation") {
+				t.Fatalf("operation must come from the dispatch literal: %#v", rows)
+			}
+		})
+	}
+}
+
+func TestSSARecognizesOnlyClientOperationDispatchers(t *testing.T) {
+	const module = "example.com/http2fixture"
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module "+module+"\n\ngo 1.24.0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const source = `package example
+ type Client struct{}
+ type helperClient struct{}
+ func (c *Client) Standard() { c.invokeOperation(nil, "StandardWire", nil) }
+ func (c *Client) Streaming() { c.invokeEventStreamOperation(nil, "StreamingWire", nil) }
+ func (c *Client) Unrelated() { var helper helperClient; helper.invokeEventStreamOperation(nil, "WrongReceiver", nil) }
+ func (c *Client) invokeOperation(ctx any, name string, params any) {}
+ func (c *Client) invokeEventStreamOperation(ctx any, name string, params any) {}
+ func (helperClient) invokeEventStreamOperation(ctx any, name string, params any) {}
+ func signing() { signingName := "example"; _ = signingName }
+ `
+	if err := os.WriteFile(filepath.Join(dir, "api.go"), []byte(source), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := loadServiceRows(dir, module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.SortFunc(rows, compareMappingRows)
+	if len(rows) != 2 || rows[0].Method != "Standard" || rows[0].APIMethods[0].Name != "StandardWire" ||
+		rows[1].Method != "Streaming" || rows[1].APIMethods[0].Name != "StreamingWire" {
+		t.Fatalf("SSA standard/event-stream dispatch mismatch: %#v", rows)
+	}
+}

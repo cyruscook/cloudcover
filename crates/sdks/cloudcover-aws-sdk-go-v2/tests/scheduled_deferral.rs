@@ -37,6 +37,7 @@ fn actual_scheduled_workflow_defers_only_known_holds_and_keeps_fatal_errors_red(
 printf '%s\n' "$5" >> "$TEST_ANALYSIS_LOG"
 if [ "$TEST_CASE" = empty-analysis ]; then echo '[]'; exit 0; fi
 if [ "$TEST_CASE" = invalid-analysis ]; then echo 'invalid JSON'; exit 0; fi
+if [ "$TEST_CASE" = empty-analysis-late ] && [ "$5" = github.com/aws/aws-sdk-go-v2/service/zzz ]; then echo '[]'; exit 0; fi
 if [ "$5" = github.com/aws/aws-sdk-go-v2/service/zzz ]; then echo 'controlled unexpected analysis fault' >&2; exit 73; fi
 printf '[{"package":"%s","receiver":"Client","method":"New","api_methods":[{"service":"s3","name":"New"}]}]\n' "$5"
 "#,
@@ -69,7 +70,7 @@ case "$1" in
     printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v1.0.1-preview\n' 0
     printf '%040d\trefs/tags/service/bedrockruntime/internal/testing/v1.0.0\n' 0
     if [ "$TEST_CASE" != known-only ]; then printf '%040d\trefs/tags/service/s3/v1.0.1\n' 0; fi
-    if [ "$TEST_CASE" = fatal-late ]; then printf '%040d\trefs/tags/service/zzz/v1.0.0\n' 0; fi ;;
+    if [ "$TEST_CASE" = fatal-late ] || [ "$TEST_CASE" = empty-analysis-late ]; then printf '%040d\trefs/tags/service/zzz/v1.0.0\n' 0; fi ;;
   *) echo 'unexpected controlled git invocation' >&2; exit 91 ;;
 esac
 "#,
@@ -205,6 +206,7 @@ exec "$TEST_GENERATOR" "$@" --output-dir "$TEST_OUTPUT" --work-dir "$TEST_WORK"
         "discovery-fault",
         "fatal-late",
         "empty-analysis",
+        "empty-analysis-late",
         "invalid-analysis",
         "missing-module",
         "corrupt",
@@ -252,6 +254,16 @@ exec "$TEST_GENERATOR" "$@" --output-dir "$TEST_OUTPUT" --work-dir "$TEST_WORK"
             String::from_utf8_lossy(&result.stderr)
         );
         assert!(result.stdout.is_empty(), "{case}");
+        if case == "empty-analysis" {
+            assert!(String::from_utf8_lossy(&result.stderr).contains(
+                "scheduled SDK analysis returned empty mappings for github.com/aws/aws-sdk-go-v2/service/s3@v1.0.1"
+            ));
+        }
+        if case == "empty-analysis-late" {
+            assert!(String::from_utf8_lossy(&result.stderr).contains(
+                "scheduled SDK analysis returned empty mappings for github.com/aws/aws-sdk-go-v2/service/zzz@v1.0.0"
+            ));
+        }
         assert_eq!(fs::read(&s3)?, old, "{case}: early service changed");
         assert_eq!(
             fs::read(&untouched)?,

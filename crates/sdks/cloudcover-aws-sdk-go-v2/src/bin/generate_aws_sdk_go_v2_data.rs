@@ -207,8 +207,8 @@ fn run() -> GeneratorResult<()> {
             &module_cache,
             args.repository_dir.as_deref(),
         )?;
-        if args.defer_known_withheld && analyzed.values().any(MappingState::is_empty) {
-            return Err("scheduled SDK analysis returned empty mappings".into());
+        if args.defer_known_withheld {
+            reject_empty_analysis(&module_path, &analyzed)?;
         }
         let output_releases =
             rewrite_releases(&releases, existing_service, &mut analyzed, args.force)?;
@@ -229,6 +229,19 @@ fn run() -> GeneratorResult<()> {
     }
     if args.defer_known_withheld {
         println!("{}", serde_json::to_string(&report)?);
+    }
+    Ok(())
+}
+
+fn reject_empty_analysis(
+    module_path: &str,
+    analyzed: &BTreeMap<Version, MappingState>,
+) -> GeneratorResult<()> {
+    if let Some((version, _)) = analyzed.iter().find(|(_, state)| state.is_empty()) {
+        return Err(format!(
+            "scheduled SDK analysis returned empty mappings for {module_path}@v{version}"
+        )
+        .into());
     }
     Ok(())
 }
