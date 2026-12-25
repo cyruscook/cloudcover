@@ -64,7 +64,19 @@
     {
       "module_version": "1.0.12",
       "remove": [],
-      "upsert": []
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/sagemakerruntimehttp2",
+          "Client",
+          "InvokeEndpointWithBidirectionalStream",
+          [
+            [
+              "sagemaker",
+              "InvokeEndpointWithBidirectionalStream"
+            ]
+          ]
+        ]
+      ]
     },
     {
       "module_version": "1.0.13",

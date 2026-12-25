@@ -1,0 +1,612 @@
+{
+  "module": "github.com/aws/aws-sdk-go-v2/service/sagemakerruntimehttp2",
+  "method": "InvokeEndpointWithBidirectionalStream",
+  "api_service": "sagemaker",
+  "api_operation": "InvokeEndpointWithBidirectionalStream",
+  "note": "SDK source evidence only; does not establish IAM action, resource, condition or dependency semantics.",
+  "historical": [
+    {
+      "version": "1.0.0",
+      "commit": "a7a1be5d2c14e9270e927654b63272fdfbee1aa6",
+      "module_h1": "h1:PcsUUP7qMl6PRpzhlah5VPQ5U0n0TjtdIwzM8YeX6pc=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.1",
+      "commit": "34ec0a43cbf69475be3bbbb6329c49687cc018df",
+      "module_h1": "h1:Xflhr+x7ndf1U/i9e+dCfMAcpW4u76ox+DAffDfjPWA=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.2",
+      "commit": "09a58172d9d7ad6f73a123b02d7e84c5c4a155f7",
+      "module_h1": "h1:F6HeSZubJs6m2R/Axe598B3PCX7j87RDWGalYTvqUH8=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.3",
+      "commit": "2c5c1de983d67074b607e5e410102ab2821a06e0",
+      "module_h1": "h1:Vp5XVqBGalq5iyZzFkRfg9WWt8i+dMMH4zu21vjTkVw=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.4",
+      "commit": "dcbed91b6c6235022f15eda6ea526dbb91e1cb81",
+      "module_h1": "h1:NHMv4ohX3TV1pbKmtDYhYfsyFymO/kgomIsd4iX7k+g=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.5",
+      "commit": "238dde72705f3e20fcf3e63a7b8fc98a52692f31",
+      "module_h1": "h1:8PFBvU31M3+eYSicI24UvwIp0yXPd1qbXqdPabjW6Ag=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.6",
+      "commit": "2b53e5ba605419d859b48e03ecf2e31ecb3032e8",
+      "module_h1": "h1:hF4L1xDV4G9JRwFXbzNTUgY8rBaLuu00fpEH5/okHzk=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.7",
+      "commit": "967c9203011d777f902647cf450b9770ac282af8",
+      "module_h1": "h1:092DID3NpmFKYkRRJyL4rjOia9Kw0JSw4bGUZ6xHCC0=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.8",
+      "commit": "b84293d4af5f8b777c48b73cc39669c5b10f914b",
+      "module_h1": "h1:DFyMVOWukgN0GJ6uZ3IDhzQ8DHxl/RdwkcRNYgBY4WI=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.9",
+      "commit": "90650dd22735ab68f6089ae5c39b6614286ae9ec",
+      "module_h1": "h1:ZlYmELQPrXt8qPgQnPbT8iWvUNZ3qWXB3h23PDW6d8E=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.10",
+      "commit": "9bc9c51d733fd437a60a8710531477ca0347dcc4",
+      "module_h1": "h1:a0rtQceRwB7Ae6oFNzqiESU8j5BXSe8fkBJdv1ID5HY=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.11",
+      "commit": "2223642aeafb3b46ae924667ee47d31a1cf5a9d5",
+      "module_h1": "h1:LywczG+hEV2oXXmUGmsTKWXXrdh+BzUz5vRlezon3YU=",
+      "public_service_operation": false,
+      "operation_source_sha256": null,
+      "public_client_methods": [
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.12",
+      "commit": "ab4f5b60785064ec6346c922604d94b63d9c7299",
+      "module_h1": "h1:vjZs/ul12OYYNodYnEogcljgow06N4X4/J0c9ft99So=",
+      "public_service_operation": true,
+      "operation_source_sha256": "3cf296d0d934f1b84c679a9ba066bffe2b57bbcc656bc97dfca208bfad481ca3",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.13",
+      "commit": "74c501189a40c9b937432a1b2a4cacffc851ea76",
+      "module_h1": "h1:qzgGrOk8+ZFSeFeGpcc2MUqm+vvEUncvALInAEnGc1I=",
+      "public_service_operation": true,
+      "operation_source_sha256": "3cf296d0d934f1b84c679a9ba066bffe2b57bbcc656bc97dfca208bfad481ca3",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.14",
+      "commit": "5841d3ae2cfd6e6113ca61b71d69131b84932f4c",
+      "module_h1": "h1:f9X2rzed1vgXhYKQ0NaXTfnWsUu+Uu53Q0XR8RHGdBM=",
+      "public_service_operation": true,
+      "operation_source_sha256": "3cf296d0d934f1b84c679a9ba066bffe2b57bbcc656bc97dfca208bfad481ca3",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.15",
+      "commit": "b4d02c534cf7f5c782e10bc3f66e40c081a7bb3a",
+      "module_h1": "h1:alG3Xm7/codQqG7+AJF2pbK/w/bDQQki/+FIdRQMzQ0=",
+      "public_service_operation": true,
+      "operation_source_sha256": "3cf296d0d934f1b84c679a9ba066bffe2b57bbcc656bc97dfca208bfad481ca3",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.0.16",
+      "commit": "fa369bd7bb9576e85ac094a43a15e8372a3d0129",
+      "module_h1": "h1:08jRlc9kbM4kcjxewpuCtkAq1puHEpUffIJ3237XC9g=",
+      "public_service_operation": true,
+      "operation_source_sha256": "f13207f477b9746353ac9ebd2b1ce8ae5df37ce7b377f79cb741f9b533cd1712",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "commit": "7146c2b4007293f0acc9b2e8b92ffa7a30841df0",
+      "module_h1": "h1:pIkvig0fx3ZdC+5uL1f6tmm/aNY3/m3hucB308i0iU0=",
+      "public_service_operation": true,
+      "operation_source_sha256": "f13207f477b9746353ac9ebd2b1ce8ae5df37ce7b377f79cb741f9b533cd1712",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.1.1",
+      "commit": "ba08dc9776ad30b7e5299dd98f3f0360d39656d4",
+      "module_h1": "h1:cPTaJhRjQrbndbho6Uh0/nD7+2ckWw6xRlj7InGdH24=",
+      "public_service_operation": true,
+      "operation_source_sha256": "3cf296d0d934f1b84c679a9ba066bffe2b57bbcc656bc97dfca208bfad481ca3",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.1.2",
+      "commit": "9a3190f79c9e3f7dce5d602be375c07ecd8973cc",
+      "module_h1": "h1:UuTwvUKHOmvSyzhdn8+uYw1AqlMn5ff64hG5Di1sMgs=",
+      "public_service_operation": true,
+      "operation_source_sha256": "3cf296d0d934f1b84c679a9ba066bffe2b57bbcc656bc97dfca208bfad481ca3",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.1.3",
+      "commit": "26060c57e826fe4374b6c5b4887c63c9995ae00d",
+      "module_h1": "h1:yXIuBQXkxjNfZAojhtAYLn0E0Y9zDY8qm7KwblUxDiE=",
+      "public_service_operation": true,
+      "operation_source_sha256": "74f9e820fed0196544a8008e67a8ee4548bbbd902e8d170d47c2407e7ccd16e8",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.1.4",
+      "commit": "b4784c17b51e7f4dff48ac6016a09e21eeb683a8",
+      "module_h1": "h1:7IS0xcvqMbNstg31G5J+HZpcMi+iTiCU/6IPT2kAZ+U=",
+      "public_service_operation": true,
+      "operation_source_sha256": "74f9e820fed0196544a8008e67a8ee4548bbbd902e8d170d47c2407e7ccd16e8",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "commit": "fc087ca9c93f355ac25ad7d78cd1f60170424e0c",
+      "module_h1": "h1:GxovagjeY0TroJaLoiGSqQV+bHQUjOsFzIWFWMBEuQI=",
+      "public_service_operation": true,
+      "operation_source_sha256": "74f9e820fed0196544a8008e67a8ee4548bbbd902e8d170d47c2407e7ccd16e8",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.2.1",
+      "commit": "2704503be74c5f1c49b2fb5d1c9cb46b5fabcdb2",
+      "module_h1": "h1:n5EWAxCZC8g72shEkhrdkL8yDSaqDddusHjFsZDpkHA=",
+      "public_service_operation": true,
+      "operation_source_sha256": "74f9e820fed0196544a8008e67a8ee4548bbbd902e8d170d47c2407e7ccd16e8",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "commit": "4fef3455fe2dcb5ea3de4e9fbacf889b84c8a255",
+      "module_h1": "h1:XRCt/GRr+8ddywT09qrPc0FIzlgAa1yu5NVuV+L/vyI=",
+      "public_service_operation": true,
+      "operation_source_sha256": "4a937794d549c7f5fd7c9ebd1e72d743002607a91f24b1dc058297590523ea61",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.3.1",
+      "commit": "5cf37fbe56828695fbf39317f7a28a44334b1c18",
+      "module_h1": "h1:lqw2zy89IWd4IplJUct5YtrZLkKJzIFhElHZPxHPbgw=",
+      "public_service_operation": true,
+      "operation_source_sha256": "4a937794d549c7f5fd7c9ebd1e72d743002607a91f24b1dc058297590523ea61",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.3.2",
+      "commit": "3bf9ef9dce470565ce8e4e5c2dbd673e72607b58",
+      "module_h1": "h1:RXJOV8RRUTHOIyC/AJHoQVR3r3VWHtybB9XBvXRDAh4=",
+      "public_service_operation": true,
+      "operation_source_sha256": "4a937794d549c7f5fd7c9ebd1e72d743002607a91f24b1dc058297590523ea61",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.3.3",
+      "commit": "e022bf511ea59ead5f366e513e61ab1d4c913b35",
+      "module_h1": "h1:30NB9SDTLx4/8v2gxL7EYO7CTT7dKNOQtwyKvQsYrTU=",
+      "public_service_operation": true,
+      "operation_source_sha256": "4a937794d549c7f5fd7c9ebd1e72d743002607a91f24b1dc058297590523ea61",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.3.4",
+      "commit": "ebd1f6a02ef341c2c34adfd4d778fb55a35f0228",
+      "module_h1": "h1:SnGsp4jFK/Xwz/JGwFJZJkDc5lQr71Xtf4m5VjVcL4s=",
+      "public_service_operation": true,
+      "operation_source_sha256": "4a937794d549c7f5fd7c9ebd1e72d743002607a91f24b1dc058297590523ea61",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.3.5",
+      "commit": "a14f5f194fef78e190c0f396c24c97ceaf5320b0",
+      "module_h1": "h1:TRB1hjboiP4TPzsaNo0Uu0sIyY40JsSNrXWyd1g/Ap4=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.3.6",
+      "commit": "168c59c1c2491b7f4c4ceca63548062c521be859",
+      "module_h1": "h1:4zDD6JMpWncKQw8kjGwRIq0rK/BqsysRe/GNMGEeWuI=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.3.7",
+      "commit": "284a4846e7bb941926e2d15144b17c01ffc98c1d",
+      "module_h1": "h1:gCauBgYoAE8HbP073L5sQRamXFsNbqkHmQnePNA8KNo=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.3.8",
+      "commit": "655fababd6e36b08b8dfaccda2e3901ffa2f1657",
+      "module_h1": "h1:r4aQuF3mz79oCS73BqJgAnXt2N53hT4gh0Mq9oELDwI=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "commit": "a30468cff35d6e385287a0cbff0ac11aa7202529",
+      "module_h1": "h1:X/8smiAL2AQy85Q9WIyTIen9n+vhlzrc0Fj2ILP27Kg=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "commit": "893faa4621b37ca00e3c99e64bca4483ceb33925",
+      "module_h1": "h1:8OV9Dj3GWV9mFDXOSyVKZXHoclcYnQtZEufdiCUFfXk=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.5.1",
+      "commit": "4164024adc7323d4a372fb6e505e3a2e0b11305b",
+      "module_h1": "h1:24Kg7OEhwrVmUmFr32mxbzAlyB7x+vuNyCj8GTleiNI=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "commit": "5a5ee7a736838df1cb7c39f2b3f5d78bed226463",
+      "module_h1": "h1:uaseBsSYuPOERJmzjLkppXPD3et2JBCXkFm5lIkXLqI=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "commit": "afdc89fb3e9277f2c13acbdbe088c8c32aab38f9",
+      "module_h1": "h1:Rwgc0qJGntpKaPUoQzog96vz2Nz41KRdvhlaYD/M/L4=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.8.0",
+      "commit": "b189f382f4924bc6c948c9942e17c547553faf0d",
+      "module_h1": "h1:Joj8F6ZwXGgQ/Mo01zKM+ZNbuL9Mebm/jFX0m+az3iM=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.8.1",
+      "commit": "52ba2565aefa81106ba8aca112e7c42176cc28a7",
+      "module_h1": "h1:Vsgzulp182Mw1mcge+j6qZo8l2ejlLQqKA9kE/iuTVI=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.8.2",
+      "commit": "313f3644ca1d5035da8559b450eaebdcc431c0d8",
+      "module_h1": "h1:ydxIgc/Y0JygeR5vA11ivzzjMdnDGeRnHJvKfO6yV8U=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.8.3",
+      "commit": "c88f24ba4a32e01258202d54f33bc67598b9e041",
+      "module_h1": "h1:0aZUyUU6AF+Wf65fXI1GnLmOEs8smdSGjs//UZBKGkg=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.8.4",
+      "commit": "c8f4a4457aa933bd6c8ce60bc2ca2a0599b77478",
+      "module_h1": "h1:kSWzuendadcRdnxXuHH4OjpCtGHorlyZRFqyowDeRuk=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.8.5",
+      "commit": "0d2e6fa84ddf136aabcaeeff3873fefdccf11e04",
+      "module_h1": "h1:EBInaQ/wg2l9BtQxYKYNujI/NHXw5pIc5qzQ9PLe7PE=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.8.6",
+      "commit": "4aaad745c73dd432ea4d2188a350401437dd42ae",
+      "module_h1": "h1:s1sfxd6zXj4e9X8j8nVhZB2V8auMs/7S+jqL/bI+tnk=",
+      "public_service_operation": true,
+      "operation_source_sha256": "bd8407010f7756711d162995ac9248842d992f4a81808de5611df52dbc0dfd3c",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.9.0",
+      "commit": "c350990c95a551ec1bb7b30a76d25bce33ecd389",
+      "module_h1": "h1:biToane0KtQXKHGRw1HJbZZf+R7JrveWua5J+E2/NQY=",
+      "public_service_operation": true,
+      "operation_source_sha256": "05254ae28584c7e3be12243992bbe8b77440c98f6bbf54755ecdf062cb6c0816",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.9.1",
+      "commit": "4daf858dfc69cd8ae30691b7e8d208bf780f43f2",
+      "module_h1": "h1:oyRXQsNVif20+4jM3Ybch1rzPhQRvKUfuQSq9GNEZiI=",
+      "public_service_operation": true,
+      "operation_source_sha256": "301390fa74f204eea69e910f22d19679749ca98ca97e7ea644b284e3b6640224",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.9.2",
+      "commit": "5c14866fe89fb1632d2a4da13c9e0bac385cafeb",
+      "module_h1": "h1:WhxxkMGWSdbTHx9RnEOqzZvXTdlVLeb0jNekVNPPbgw=",
+      "public_service_operation": true,
+      "operation_source_sha256": "301390fa74f204eea69e910f22d19679749ca98ca97e7ea644b284e3b6640224",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.9.3",
+      "commit": "a65f5fcc2d243407861572a3be3ed78fab4a4454",
+      "module_h1": "h1:N2cNebOfqEnAHTPwA0d/jCOwta0i//mOyG4Mli4vxu8=",
+      "public_service_operation": true,
+      "operation_source_sha256": "301390fa74f204eea69e910f22d19679749ca98ca97e7ea644b284e3b6640224",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.9.4",
+      "commit": "914e76e97ffb90ba9c14b4f9770ed2b108120a67",
+      "module_h1": "h1:yXJnATAefEWgJf88cBRstNAqUUveAIHm47hMak21leQ=",
+      "public_service_operation": true,
+      "operation_source_sha256": "301390fa74f204eea69e910f22d19679749ca98ca97e7ea644b284e3b6640224",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.9.5",
+      "commit": "fab6ce7049daa93f9ace2bb14039f41c8a00504a",
+      "module_h1": "h1:A4lidw8VUtrjk4DAgsdegKivXa4UzWXgaz8nueKDjFY=",
+      "public_service_operation": true,
+      "operation_source_sha256": "301390fa74f204eea69e910f22d19679749ca98ca97e7ea644b284e3b6640224",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.9.6",
+      "commit": "314124203762b91e652035352c59b22dc6edfd8d",
+      "module_h1": "h1:Z6EaaK1cWQGaXgvbX1CmGsS/yK5NR93qVghXcTW99I0=",
+      "public_service_operation": true,
+      "operation_source_sha256": "301390fa74f204eea69e910f22d19679749ca98ca97e7ea644b284e3b6640224",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    },
+    {
+      "version": "1.9.7",
+      "commit": "d5b564ee339ea94ffda874416f521a81bd52d2b5",
+      "module_h1": "h1:908SxBKXAM1cwAYf/Cs9hc8LTkjA8b6bpZmt/nAB7pI=",
+      "public_service_operation": true,
+      "operation_source_sha256": "301390fa74f204eea69e910f22d19679749ca98ca97e7ea644b284e3b6640224",
+      "public_client_methods": [
+        "InvokeEndpointWithBidirectionalStream",
+        "Options"
+      ]
+    }
+  ],
+  "captured_proposal": [
+    {
+      "version": "1.9.8",
+      "commit": "ad1da9d2c4b8a9bf11bb160295204da8dfef65f0",
+      "module_h1": "h1:lYbFvC4mdpUN5MdcZ3bKhJWrN5kTiO9kY3jSDb7qwFQ="
+    },
+    {
+      "version": "1.10.0",
+      "commit": "d1ff4f4e415d7c12f31ae7ca2e77efc7e46b8a44",
+      "module_h1": "h1:sv94rBrPBRV0vTnKWYU+gYO1CXMGbcFKZuf65GL/v9c="
+    },
+    {
+      "version": "1.11.0",
+      "commit": "720b36e88ae4288f66c00a42753f97142177d99e",
+      "module_h1": "h1:h5SxHiMgvreNMzzmH0+N1sbf8XgyAwj0dIAutHQxM1k="
+    },
+    {
+      "version": "1.11.1",
+      "commit": "32a04c6505238a92bfca54d93c8f028d7c14759b",
+      "module_h1": "h1:Zsjj25+Lt5GNahI7C5dghcI+b3BcRqgeEeRhTHTBCKo="
+    },
+    {
+      "version": "1.11.2",
+      "commit": "38aa1f92b513c084d1296e2b723a8bda450cdd05",
+      "module_h1": "h1:JwCCFzppvQ7N20EunusFaK1uGgpaRUoCSAM/bNKsfBw="
+    },
+    {
+      "version": "1.11.3",
+      "commit": "cf0b7fd4095ef77fae8411eb390897b3292b1482",
+      "module_h1": "h1:f5bLgqD2Co2L5slKWjBk9LtCeCas4EDVPne/FAt6IWM="
+    }
+  ]
+}
