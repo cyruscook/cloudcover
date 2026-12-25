@@ -1,0 +1,27 @@
+{
+  "module": "github.com/aws/aws-sdk-go-v2/service/sagemakerruntimehttp2",
+  "version": "v1.9.8",
+  "tag": "service/sagemakerruntimehttp2/v1.9.8",
+  "commit": "ad1da9d2c4b8a9bf11bb160295204da8dfef65f0",
+  "module_zip_h1": "h1:lYbFvC4mdpUN5MdcZ3bKhJWrN5kTiO9kY3jSDb7qwFQ=",
+  "files": {
+    "api_op_InvokeEndpointWithBidirectionalStream.go": {
+      "sha256": "301390fa74f204eea69e910f22d19679749ca98ca97e7ea644b284e3b6640224",
+      "git_blob": "d6fdf56fc2817610e4c7c48607cc06cf199e99d8"
+    },
+    "auth.go": {
+      "sha256": "3b364612ddd885dbc54d6272512275927693fb17088d5d964a742baa130cb2b7",
+      "git_blob": "3844c95d242e4c56a795ff7bb1f94ae1ac03b483"
+    },
+    "LICENSE.txt": {
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "git_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+    }
+  },
+  "dispatch_evidence": {
+    "file": "api_client.go",
+    "git_blob": "a2db2480e20f43df589342b64ed8b27761ed7aab",
+    "helper": "Client.invokeEventStreamOperation(ctx, opID, params, optFns, stackFns...)",
+    "operation_use": "middleware.WithOperationName(ctx, opID) and middleware.NewStack(opID, ...)"
+  }
+}
