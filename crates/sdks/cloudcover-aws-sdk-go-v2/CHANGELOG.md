@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.7](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-go-v2-v0.5.6...cloudcover-aws-sdk-go-v2-v0.5.7) - 2026-12-25
+
+### Fixed
+
+- recognize Go HTTP/2 event-stream operation dispatch ([#138](https://github.com/cyruscook/cloudcover/pull/138))
+
 ## [0.5.6](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-sdk-go-v2-v0.5.5...cloudcover-aws-sdk-go-v2-v0.5.6) - 2026-12-24
 
 ### Fixed
