@@ -2848,6 +2848,147 @@
       "module_version": "1.118.3",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.119.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.120.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/lambda",
+          "Client",
+          "CreateLayer",
+          [
+            [
+              "lambda",
+              "CreateLayer"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/lambda",
+          "Client",
+          "DeleteLayer",
+          [
+            [
+              "lambda",
+              "DeleteLayer"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/lambda",
+          "Client",
+          "GetLayer",
+          [
+            [
+              "lambda",
+              "GetLayer"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/lambda",
+          "Client",
+          "UpdateLayer",
+          [
+            [
+              "lambda",
+              "UpdateLayer"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.120.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.121.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.121.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.122.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/lambda",
+          "Client",
+          "CancelDurableExecutionJob",
+          [
+            [
+              "lambda",
+              "CancelDurableExecutionJob"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/lambda",
+          "Client",
+          "GetDurableExecutionJob",
+          [
+            [
+              "lambda",
+              "GetDurableExecutionJob"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/lambda",
+          "Client",
+          "ListDurableExecutionJobs",
+          [
+            [
+              "lambda",
+              "ListDurableExecutionJobs"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/lambda",
+          "Client",
+          "StopDurableExecutionsByFunction",
+          [
+            [
+              "lambda",
+              "StopDurableExecutionsByFunction"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/lambda",
+          "ListDurableExecutionJobsPaginator",
+          "NextPage",
+          [
+            [
+              "lambda",
+              "ListDurableExecutionJobs"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.122.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.122.2",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

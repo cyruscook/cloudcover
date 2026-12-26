@@ -1119,6 +1119,48 @@
       "module_version": "1.64.3",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.64.4",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockruntime",
+          "Client",
+          "InvokeModelWithBidirectionalStream",
+          [
+            [
+              "bedrock",
+              "InvokeModelWithBidirectionalStream"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.65.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.66.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.66.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.66.2",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.66.3",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

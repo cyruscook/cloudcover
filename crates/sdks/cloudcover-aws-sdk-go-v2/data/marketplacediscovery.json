@@ -568,6 +568,97 @@
       "module_version": "1.14.3",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.14.4",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.15.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.16.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.17.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.18.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/marketplacediscovery",
+          "Client",
+          "BatchGetOffer",
+          [
+            [
+              "aws-marketplace",
+              "BatchGetOffer"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/marketplacediscovery",
+          "Client",
+          "BatchGetProduct",
+          [
+            [
+              "aws-marketplace",
+              "BatchGetProduct"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/marketplacediscovery",
+          "Client",
+          "GetPrincipalOffer",
+          [
+            [
+              "aws-marketplace",
+              "GetPrincipalOffer"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/marketplacediscovery",
+          "Client",
+          "GetPrincipalOfferTerms",
+          [
+            [
+              "aws-marketplace",
+              "GetPrincipalOfferTerms"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/marketplacediscovery",
+          "GetPrincipalOfferTermsPaginator",
+          "NextPage",
+          [
+            [
+              "aws-marketplace",
+              "GetPrincipalOfferTerms"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.18.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.18.2",
+      "remove": [],
+      "upsert": []
     }
   ]
 }
