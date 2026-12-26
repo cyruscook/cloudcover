@@ -1121,7 +1121,19 @@
     {
       "module_version": "1.56.0",
       "remove": [],
-      "upsert": []
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/polly",
+          "Client",
+          "StartSpeechSynthesisStream",
+          [
+            [
+              "polly",
+              "StartSpeechSynthesisStream"
+            ]
+          ]
+        ]
+      ]
     },
     {
       "module_version": "1.56.1",

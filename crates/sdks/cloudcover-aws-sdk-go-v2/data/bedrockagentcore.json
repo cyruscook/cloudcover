@@ -647,7 +647,19 @@
     {
       "module_version": "1.14.0",
       "remove": [],
-      "upsert": []
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockagentcore",
+          "Client",
+          "InvokeAgentRuntimeCommand",
+          [
+            [
+              "bedrock-agentcore",
+              "InvokeAgentRuntimeCommand"
+            ]
+          ]
+        ]
+      ]
     },
     {
       "module_version": "1.15.0",
@@ -726,7 +738,19 @@
     {
       "module_version": "1.22.0",
       "remove": [],
-      "upsert": []
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/bedrockagentcore",
+          "Client",
+          "InvokeHarness",
+          [
+            [
+              "bedrock-agentcore",
+              "InvokeHarness"
+            ]
+          ]
+        ]
+      ]
     },
     {
       "module_version": "1.23.0",
