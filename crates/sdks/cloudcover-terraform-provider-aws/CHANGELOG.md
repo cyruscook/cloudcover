@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.9](https://github.com/cyruscook/cloudcover/compare/cloudcover-terraform-provider-aws-v0.5.8...cloudcover-terraform-provider-aws-v0.5.9) - 2026-12-26
+
+### Other
+
+- Block incomplete streaming policies and restore historical RPC evidence ([#142](https://github.com/cyruscook/cloudcover/pull/142))
+
 ## [0.5.8](https://github.com/cyruscook/cloudcover/compare/cloudcover-terraform-provider-aws-v0.5.7...cloudcover-terraform-provider-aws-v0.5.8) - 2026-12-25
 
 ### Other

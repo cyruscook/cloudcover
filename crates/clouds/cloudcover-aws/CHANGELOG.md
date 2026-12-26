@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.9](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-v0.5.8...cloudcover-aws-v0.5.9) - 2026-12-26
+
+### Other
+
+- Block incomplete streaming policies and restore historical RPC evidence ([#142](https://github.com/cyruscook/cloudcover/pull/142))
+- Preserve Assurance policy holds across SAR evidence refreshes ([#114](https://github.com/cyruscook/cloudcover/pull/114))
+
 ## [0.5.5](https://github.com/cyruscook/cloudcover/compare/cloudcover-aws-v0.5.4...cloudcover-aws-v0.5.5) - 2026-12-22
 
 ### Other
