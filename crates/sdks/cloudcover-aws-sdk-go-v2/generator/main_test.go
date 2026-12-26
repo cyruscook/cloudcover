@@ -387,3 +387,44 @@ func TestSSARecognizesOnlyClientOperationDispatchers(t *testing.T) {
 		t.Fatalf("SSA standard/event-stream dispatch mismatch: %#v", rows)
 	}
 }
+
+func TestPublicRPCWrapperCoverage(t *testing.T) {
+	dir := t.TempDir()
+	const module = "example.com/fixture"
+	write := func(name, source string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("client.go", `package example
+ type Client struct{}
+ func (*Client) Options() {}
+ `)
+	if err := validateOperationWrappers(dir, module, nil); err != nil {
+		t.Fatal(err)
+	}
+	write("api_op_Stream.go", `package example
+ func (*Client) Stream() {}
+ func (*Client) Helper() {}
+ type StreamOutput struct{}
+ func (*StreamOutput) GetStream() {}
+ `)
+	write("api_op_Test_test.go", `package example
+ func (*Client) Test() {}
+ `)
+	for _, rows := range [][]mappingRow{
+		nil,
+		{{Package: module, Receiver: "Client", Method: "Other", APIMethods: []apiMethod{{Service: "example", Name: "Other"}}}},
+		{{Package: module, Receiver: "Client", Method: "Stream"}},
+		{{Package: module, Receiver: "Client", Method: "Stream", APIMethods: []apiMethod{{Service: "example"}}}},
+	} {
+		if err := validateOperationWrappers(dir, module, rows); err == nil {
+			t.Fatalf("accepted missing RPC evidence: %#v", rows)
+		}
+	}
+	rows := []mappingRow{{Package: module, Receiver: "Client", Method: "Stream", APIMethods: []apiMethod{{Service: "example", Name: "WireName"}}}}
+	if err := validateOperationWrappers(dir, module, rows); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -1,0 +1,123 @@
+{
+  "baseline_commit": "b94c812fee673ab472ddec5d4d84b355637a3796",
+  "sources": {
+    "AgenticRetrieveStream": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-agentic-retrieve.html#required-permissions-for-agentic-retrieval",
+    "Chat": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_assurance.html",
+    "StartMedicalScribeListeningSession": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_connecthealth.html",
+    "InvokeModelWithBidirectionalStream": "https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InvokeModelWithBidirectionalStream.html"
+  },
+  "unchanged_policies": [
+    {
+      "hcl": "data \"aws_iam_policy_document\" \"cloudcover\" {\n  statement {\n    effect = \"Allow\"\n    actions = [\n      \"assurance:Chat\"\n    ]\n    resources = [\n      \"arn:$${Partition}:assurance:$${Region}:$${Account}:environment/$${Environment}\"\n    ]\n  }\n}\n",
+      "iam_evidence": [
+        "assurance:Chat"
+      ],
+      "include": false,
+      "operation": "Chat",
+      "policy": {
+        "Statement": [
+          {
+            "Action": [
+              "assurance:Chat"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:${Partition}:assurance:${Region}:${Account}:environment/${Environment}"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "service": "assurance"
+    },
+    {
+      "hcl": "data \"aws_iam_policy_document\" \"cloudcover\" {\n  statement {\n    effect = \"Allow\"\n    actions = [\n      \"health-agent:StartMedicalScribeListeningSession\"\n    ]\n    resources = [\n      \"arn:$${Partition}:health-agent:$${Region}:$${Account}:domain/$${DomainId}\",\n      \"arn:$${Partition}:health-agent:$${Region}:$${Account}:domain/$${DomainId}/subscription/$${SubscriptionId}\"\n    ]\n  }\n}\n",
+      "iam_evidence": [
+        "health-agent:StartMedicalScribeListeningSession"
+      ],
+      "include": false,
+      "operation": "StartMedicalScribeListeningSession",
+      "policy": {
+        "Statement": [
+          {
+            "Action": [
+              "health-agent:StartMedicalScribeListeningSession"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:${Partition}:health-agent:${Region}:${Account}:domain/${DomainId}",
+              "arn:${Partition}:health-agent:${Region}:${Account}:domain/${DomainId}/subscription/${SubscriptionId}"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "service": "health-agent"
+    },
+    {
+      "hcl": "data \"aws_iam_policy_document\" \"cloudcover\" {\n  statement {\n    effect = \"Allow\"\n    actions = [\n      \"bedrock:InvokeModel\"\n    ]\n    resources = [\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:application-inference-profile/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:async-invoke/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:custom-model-deployment/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:default-prompt-router/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:imported-model/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:inference-profile/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:marketplace/model-endpoint/all-access\",\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:project/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:prompt-router/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:provisioned-model/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock:$${Region}::foundation-model/$${ResourceId}\",\n      \"arn:$${Partition}:bedrock::$${Account}:system-tool/$${ResourceId}\"\n    ]\n  }\n}\n",
+      "iam_evidence": [
+        "bedrock:InvokeModel"
+      ],
+      "include": false,
+      "operation": "InvokeModelWithBidirectionalStream",
+      "policy": {
+        "Statement": [
+          {
+            "Action": [
+              "bedrock:InvokeModel"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:${Partition}:bedrock:${Region}:${Account}:application-inference-profile/${ResourceId}",
+              "arn:${Partition}:bedrock:${Region}:${Account}:async-invoke/${ResourceId}",
+              "arn:${Partition}:bedrock:${Region}:${Account}:custom-model-deployment/${ResourceId}",
+              "arn:${Partition}:bedrock:${Region}:${Account}:default-prompt-router/${ResourceId}",
+              "arn:${Partition}:bedrock:${Region}:${Account}:imported-model/${ResourceId}",
+              "arn:${Partition}:bedrock:${Region}:${Account}:inference-profile/${ResourceId}",
+              "arn:${Partition}:bedrock:${Region}:${Account}:marketplace/model-endpoint/all-access",
+              "arn:${Partition}:bedrock:${Region}:${Account}:project/${ResourceId}",
+              "arn:${Partition}:bedrock:${Region}:${Account}:prompt-router/${ResourceId}",
+              "arn:${Partition}:bedrock:${Region}:${Account}:provisioned-model/${ResourceId}",
+              "arn:${Partition}:bedrock:${Region}::foundation-model/${ResourceId}",
+              "arn:${Partition}:bedrock::${Account}:system-tool/${ResourceId}"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "service": "bedrock"
+    }
+  ],
+  "agentic_before": {
+    "hcl": "data \"aws_iam_policy_document\" \"cloudcover\" {\n  statement {\n    effect = \"Allow\"\n    actions = [\n      \"bedrock:AgenticRetrieveStream\"\n    ]\n    resources = [\n      \"*\"\n    ]\n  }\n\n  statement {\n    effect = \"Allow\"\n    actions = [\n      \"bedrock:Retrieve\"\n    ]\n    resources = [\n      \"arn:$${Partition}:bedrock:$${Region}:$${Account}:knowledge-base/$${KnowledgeBaseId}\"\n    ]\n  }\n}\n",
+    "iam_evidence": [
+      "bedrock:AgenticRetrieveStream",
+      "bedrock:Retrieve"
+    ],
+    "include": false,
+    "operation": "AgenticRetrieveStream",
+    "policy": {
+      "Statement": [
+        {
+          "Action": [
+            "bedrock:AgenticRetrieveStream"
+          ],
+          "Effect": "Allow",
+          "Resource": "*"
+        },
+        {
+          "Action": [
+            "bedrock:Retrieve"
+          ],
+          "Effect": "Allow",
+          "Resource": "arn:${Partition}:bedrock:${Region}:${Account}:knowledge-base/${KnowledgeBaseId}"
+        }
+      ],
+      "Version": "2012-10-17"
+    },
+    "service": "bedrock"
+  },
+  "documented_missing_caller_permissions": [
+    "bedrock:GetDocumentContent",
+    "bedrock:InvokeModelWithResponseStream"
+  ]
+}
