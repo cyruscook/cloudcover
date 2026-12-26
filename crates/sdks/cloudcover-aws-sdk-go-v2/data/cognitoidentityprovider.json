@@ -4729,6 +4729,119 @@
       "module_version": "1.80.3",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.80.4",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.81.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.82.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.82.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.82.2",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.82.3",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.83.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider",
+          "Client",
+          "AssociateManagedLoginBranding",
+          [
+            [
+              "cognito-idp",
+              "AssociateManagedLoginBranding"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider",
+          "Client",
+          "AssociateTerms",
+          [
+            [
+              "cognito-idp",
+              "AssociateTerms"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider",
+          "Client",
+          "DisassociateManagedLoginBranding",
+          [
+            [
+              "cognito-idp",
+              "DisassociateManagedLoginBranding"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider",
+          "Client",
+          "DisassociateTerms",
+          [
+            [
+              "cognito-idp",
+              "DisassociateTerms"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider",
+          "Client",
+          "ListManagedLoginBrandingAssociations",
+          [
+            [
+              "cognito-idp",
+              "ListManagedLoginBrandingAssociations"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider",
+          "Client",
+          "ListManagedLoginBrandings",
+          [
+            [
+              "cognito-idp",
+              "ListManagedLoginBrandings"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider",
+          "Client",
+          "ListTermsAssociations",
+          [
+            [
+              "cognito-idp",
+              "ListTermsAssociations"
+            ]
+          ]
+        ]
+      ]
     }
   ]
 }

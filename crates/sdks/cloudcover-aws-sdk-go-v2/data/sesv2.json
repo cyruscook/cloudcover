@@ -4300,6 +4300,108 @@
       "module_version": "1.80.3",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.80.4",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.81.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.82.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.82.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.83.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/sesv2",
+          "Client",
+          "CreateDnsSetupUrl",
+          [
+            [
+              "ses",
+              "CreateDnsSetupUrl"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/sesv2",
+          "Client",
+          "GetHealth",
+          [
+            [
+              "ses",
+              "GetHealth"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/sesv2",
+          "Client",
+          "GetRecommendation",
+          [
+            [
+              "ses",
+              "GetRecommendation"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/sesv2",
+          "Client",
+          "ListRecommendationEvents",
+          [
+            [
+              "ses",
+              "ListRecommendationEvents"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/sesv2",
+          "Client",
+          "UpdateRecommendation",
+          [
+            [
+              "ses",
+              "UpdateRecommendation"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/sesv2",
+          "ListRecommendationEventsPaginator",
+          "NextPage",
+          [
+            [
+              "ses",
+              "ListRecommendationEvents"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.83.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.83.2",
+      "remove": [],
+      "upsert": []
     }
   ]
 }

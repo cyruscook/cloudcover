@@ -3152,6 +3152,208 @@
       "module_version": "1.88.3",
       "remove": [],
       "upsert": []
+    },
+    {
+      "module_version": "1.88.4",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.89.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.90.0",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.91.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "UpdateSecurityHubV2",
+          [
+            [
+              "securityhub",
+              "UpdateSecurityHubV2"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.91.1",
+      "remove": [],
+      "upsert": []
+    },
+    {
+      "module_version": "1.92.0",
+      "remove": [],
+      "upsert": [
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "CreateProviderDeployment",
+          [
+            [
+              "securityhub",
+              "CreateProviderDeployment"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "CreateProviderTenant",
+          [
+            [
+              "securityhub",
+              "CreateProviderTenant"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "DeleteProviderDeployment",
+          [
+            [
+              "securityhub",
+              "DeleteProviderDeployment"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "DeleteProviderTenant",
+          [
+            [
+              "securityhub",
+              "DeleteProviderTenant"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "GetProviderDeployment",
+          [
+            [
+              "securityhub",
+              "GetProviderDeployment"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "GetProviderTenant",
+          [
+            [
+              "securityhub",
+              "GetProviderTenant"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "ListProviderDeployments",
+          [
+            [
+              "securityhub",
+              "ListProviderDeployments"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "ListProviderTenants",
+          [
+            [
+              "securityhub",
+              "ListProviderTenants"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "PutProviderParameters",
+          [
+            [
+              "securityhub",
+              "PutProviderParameters"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "StartProviderDeployment",
+          [
+            [
+              "securityhub",
+              "StartProviderDeployment"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "UpdateProviderDeployment",
+          [
+            [
+              "securityhub",
+              "UpdateProviderDeployment"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "Client",
+          "UpdateProviderTenant",
+          [
+            [
+              "securityhub",
+              "UpdateProviderTenant"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "ListProviderDeploymentsPaginator",
+          "NextPage",
+          [
+            [
+              "securityhub",
+              "ListProviderDeployments"
+            ]
+          ]
+        ],
+        [
+          "github.com/aws/aws-sdk-go-v2/service/securityhub",
+          "ListProviderTenantsPaginator",
+          "NextPage",
+          [
+            [
+              "securityhub",
+              "ListProviderTenants"
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "module_version": "1.92.1",
+      "remove": [],
+      "upsert": []
     }
   ]
 }
