@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 type apiMethod struct {
@@ -78,6 +79,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if err := validateOperationWrappers(*serviceDir, *modulePath, rows); err != nil {
+		return err
+	}
 	paginatorRows, err := loadPaginatorRows(*serviceDir, *modulePath, rows)
 	if err != nil {
 		return err
@@ -91,6 +95,53 @@ func run() error {
 	encoder := json.NewEncoder(os.Stdout)
 	encoder.SetEscapeHTML(false)
 	return encoder.Encode(rows)
+}
+
+// Generated api_op_Name.go files identify public RPC wrappers independently of
+// the dispatch helper implementation. Helpers and getters are not RPCs merely
+// because they are exported. This intentionally checks only the SDK's canonical
+// file/name/Client-receiver convention, not arbitrary user-authored Go APIs.
+func validateOperationWrappers(serviceDir, modulePath string, rows []mappingRow) error {
+	entries, err := os.ReadDir(serviceDir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasPrefix(name, "api_op_") || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		operation := strings.TrimSuffix(strings.TrimPrefix(name, "api_op_"), ".go")
+		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(serviceDir, name), nil, 0)
+		if err != nil {
+			return err
+		}
+		for _, declaration := range file.Decls {
+			function, ok := declaration.(*ast.FuncDecl)
+			if !ok || function.Name.Name != operation || !function.Name.IsExported() || function.Recv == nil || len(function.Recv.List) != 1 || !isClientReceiver(function.Recv.List[0].Type) {
+				continue
+			}
+			matched := false
+			for _, row := range rows {
+				if row.Package != modulePath || row.Receiver != "Client" || row.Method != operation {
+					continue
+				}
+				if len(row.APIMethods) == 0 {
+					return fmt.Errorf("public RPC wrapper %s.Client.%s has empty API mappings", modulePath, operation)
+				}
+				for _, api := range row.APIMethods {
+					if api.Service == "" || api.Name == "" {
+						return fmt.Errorf("public RPC wrapper %s.Client.%s has invalid API mappings", modulePath, operation)
+					}
+				}
+				matched = true
+			}
+			if !matched {
+				return fmt.Errorf("public RPC wrapper %s.Client.%s has no analyzed API mapping; refusing incomplete module output", modulePath, operation)
+			}
+		}
+	}
+	return nil
 }
 
 func loadFastServiceRows(serviceDir, modulePath string) ([]mappingRow, error) {

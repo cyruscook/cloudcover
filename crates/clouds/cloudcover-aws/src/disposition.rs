@@ -49,10 +49,38 @@ pub(crate) fn lookup(method: &ApiMethod) -> Option<&'static OperationDisposition
     generated::GLOBAL_SCOPE_AUTHORIZATION_DISPOSITIONS
         .iter()
         .chain(generated::PRIVILEGED_AUTHORIZATION_DISPOSITIONS)
+        .chain(STREAMING_SCOPE_REVIEW)
         .chain(INCOMPLETE_OPERATION_AUTHORIZATION)
         .chain(generated::AUTHORIZATION_DISPOSITIONS)
         .find(|d| d.service == method.service() && d.operation == method.name())
 }
+
+// Exact operation holds: request selectors and richer primary authorization evidence
+// cannot be represented by the pinned action resources. Evidence is retained;
+// conditional opt-in cannot turn incomplete scope into a generated grant.
+const STREAMING_SCOPE_REVIEW: &[OperationDisposition] = &[
+    OperationDisposition {
+        service: "polly",
+        operation: "StartSpeechSynthesisStream",
+        kind: "manual_review",
+        message: "Incomplete custom-voice authorization: the pinned lexicon-only action resources do not establish voice scope or request-dependent KMS requirements. Review the concrete voice, lexicons and encryption key before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no voice ARN, KMS permission or wildcard is inferred.",
+        source: "https://docs.aws.amazon.com/polly/latest/dg/synthesizing-custom-voices.html",
+    },
+    OperationDisposition {
+        service: "bedrock-agentcore",
+        operation: "InvokeHarness",
+        kind: "manual_review",
+        message: "Incomplete harness authorization: AWS requires InvokeHarness and InvokeAgentRuntime on the harness ARN, whereas the pinned InvokeAgentRuntime resources establish runtime scope only. Review the concrete harness and endpoint before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no broader resource alternative is inferred.",
+        source: "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-security.html",
+    },
+    OperationDisposition {
+        service: "bedrock-agentcore",
+        operation: "InvokeAgentRuntimeCommand",
+        kind: "manual_review",
+        message: "Incomplete command authorization: the request can select a runtime or harness and a custom endpoint, but the pinned action resources establish runtime scope only. The analyzer does not retain evidence sufficient to distinguish these scopes. Review the concrete target and endpoint before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no harness scope or wildcard is inferred.",
+        source: "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-security.html",
+    },
+];
 
 // The pinned action-only Payments and Assurance documents synthesize same-name operations,
 // but do not establish their complete authorization. New SDK mappings must not
