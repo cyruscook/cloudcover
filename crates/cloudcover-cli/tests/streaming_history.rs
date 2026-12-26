@@ -118,7 +118,7 @@ fn historical_streaming_calls_are_complete_or_reject_without_stdout() -> Result<
             "bedrockagentruntime",
             "1.67.5",
             "AgenticRetrieveStream",
-            Some("bedrock:AgenticRetrieveStream"),
+            None,
         ),
         (
             "bedrockruntime",
@@ -172,6 +172,34 @@ fn historical_streaming_calls_are_complete_or_reject_without_stdout() -> Result<
                 let policy = String::from_utf8(output.stdout)?;
                 assert!(!policy.contains(operation));
                 assert_eq!(policy.contains("sagemaker:InvokeEndpoint"), mixed);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn agentic_retrieval_rejects_direct_and_mixed_requests_at_history_boundaries()
+-> Result<(), Box<dyn Error>> {
+    let module = "github.com/aws/aws-sdk-go-v2/service/bedrockagentruntime";
+    for version in ["1.53.0", "1.67.5"] {
+        for mixed in [false, true] {
+            let project =
+                Project::new(module, "AgenticRetrieveStream", version, true, mixed, true)?;
+            for format in ["json", "terraform"] {
+                for conditional in [false, true] {
+                    let output = project.policy(format, conditional)?;
+                    assert_eq!(output.status.code(), Some(1));
+                    assert!(output.stdout.is_empty(), "partial agentic policy escaped");
+                    let error = String::from_utf8(output.stderr)?;
+                    for text in [
+                        "GetDocumentContent",
+                        "InvokeModelWithResponseStream",
+                        "both conditional modes",
+                    ] {
+                        assert!(error.contains(text), "{error}");
+                    }
+                }
             }
         }
     }

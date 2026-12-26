@@ -60,6 +60,13 @@ pub(crate) fn lookup(method: &ApiMethod) -> Option<&'static OperationDisposition
 // conditional opt-in cannot turn incomplete scope into a generated grant.
 const STREAMING_SCOPE_REVIEW: &[OperationDisposition] = &[
     OperationDisposition {
+        service: "bedrock",
+        operation: "AgenticRetrieveStream",
+        kind: "manual_review",
+        message: "Incomplete agentic retrieval authorization: the pinned operation links only AgenticRetrieveStream and Retrieve, omitting documented caller permissions GetDocumentContent on knowledge-base scope and InvokeModelWithResponseStream. Guardrail, memory, KMS and retrieval-instruction permissions also depend on the request. Review the selected knowledge bases, models and optional features before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no missing permission or broader resource scope is inferred.",
+        source: "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-test-agentic-retrieve.html#required-permissions-for-agentic-retrieval",
+    },
+    OperationDisposition {
         service: "polly",
         operation: "StartSpeechSynthesisStream",
         kind: "manual_review",
