@@ -27,9 +27,9 @@ impl Project {
         // Controlled vendored type declarations exercise the real Go analyzer
         // offline. SDK implementation is never run. Immutable source evidence
         // and separate real-module probes establish the version/API identities.
-        let control = "github.com/aws/aws-sdk-go-v2/service/sagemakerruntime";
+        let control = "github.com/aws/aws-sdk-go-v2/service/s3";
         let extra = if mixed {
-            format!("\nrequire {control} v1.50.7\n")
+            format!("\nrequire {control} v1.45.1\n")
         } else {
             String::new()
         };
@@ -38,7 +38,7 @@ impl Project {
         if mixed {
             write!(
                 modules,
-                "# {control} v1.50.7\n## explicit; go 1.24.0\n{control}\n"
+                "# {control} v1.45.1\n## explicit; go 1.24.0\n{control}\n"
             )?;
         }
         project.write("vendor/modules.txt", &modules)?;
@@ -51,7 +51,7 @@ impl Project {
         };
         project.write(&format!("vendor/{module}/client.go"), &format!("package http2\nimport \"context\"\nvar _ context.Context\ntype Client struct{{}}\nfunc (c *Client) Options() any {{return nil}}\n{api}"))?;
         if mixed {
-            project.write(&format!("vendor/{control}/client.go"), "package runtime\nimport \"context\"\ntype Client struct{}\nfunc (c *Client) InvokeEndpoint(ctx context.Context, input any) (any,error) {return nil,nil}\n")?;
+            project.write(&format!("vendor/{control}/client.go"), "package runtime\nimport \"context\"\ntype Client struct{}\nfunc (c *Client) ListBuckets(ctx context.Context, input any) (any,error) {return nil,nil}\n")?;
         }
         let import = if mixed {
             format!(";r \"{control}\"")
@@ -65,7 +65,7 @@ impl Project {
             "c.Options()".into()
         };
         let extra_call = if mixed {
-            ";normal.InvokeEndpoint(ctx,nil)"
+            ";normal.ListBuckets(ctx,nil)"
         } else {
             ""
         };
@@ -153,7 +153,7 @@ fn historical_streaming_calls_are_complete_or_reject_without_stdout() -> Result<
                         assert!(output.status.success(), "{service} {error}");
                         let policy = String::from_utf8(output.stdout)?;
                         assert!(policy.contains(action), "{service} {policy}");
-                        assert_eq!(policy.contains("sagemaker:InvokeEndpoint"), mixed);
+                        assert_eq!(policy.contains("s3:ListAllMyBuckets"), mixed);
                     } else {
                         assert_eq!(output.status.code(), Some(1), "{service} {error}");
                         assert!(output.stdout.is_empty(), "{service} leaked partial policy");
@@ -171,7 +171,7 @@ fn historical_streaming_calls_are_complete_or_reject_without_stdout() -> Result<
                 );
                 let policy = String::from_utf8(output.stdout)?;
                 assert!(!policy.contains(operation));
-                assert_eq!(policy.contains("sagemaker:InvokeEndpoint"), mixed);
+                assert_eq!(policy.contains("s3:ListAllMyBuckets"), mixed);
             }
         }
     }
@@ -199,6 +199,76 @@ fn agentic_retrieval_rejects_direct_and_mixed_requests_at_history_boundaries()
                     ] {
                         assert!(error.contains(text), "{error}");
                     }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn endpoint_control_preserves_history_or_rejects_whole_request() -> Result<(), Box<dyn Error>> {
+    let provider = cloudcover_aws::AwsProvider::new();
+    let method = cloudcover_core::ApiMethod::new("sagemaker", "InvokeEndpoint");
+    let diagnostic = provider.authorization_disposition(&method);
+    let catalog: serde_json::Value = serde_json::from_str(include_str!(
+        "../../clouds/cloudcover-aws/data/sar/catalog.json"
+    ))?;
+    let links = catalog["services"]
+        .as_array()
+        .ok_or("services")?
+        .iter()
+        .find(|s| s["service"] == "sagemaker")
+        .ok_or("service")?["document"]["Operations"]
+        .as_array()
+        .ok_or("operations")?
+        .iter()
+        .find(|o| o["Name"] == "InvokeEndpoint")
+        .ok_or("operation")?["AuthorizedActions"]
+        .as_array()
+        .ok_or("links")?;
+    let held = links
+        .iter()
+        .any(|a| a["Service"] == "sagemaker" && a["Name"] == "CallWithBearerToken");
+    assert_eq!(
+        diagnostic.is_some(),
+        held,
+        "known refreshed carrier must retain its hold"
+    );
+    if let Some(d) = diagnostic {
+        assert!(d.blocks_policy());
+        assert_eq!(d.kind, "manual_review");
+        assert!(d.message.contains("sagemaker:CallWithBearerToken"));
+    }
+    for mixed in [false, true] {
+        let project = Project::new(
+            "github.com/aws/aws-sdk-go-v2/service/sagemakerruntime",
+            "InvokeEndpoint",
+            "1.50.7",
+            true,
+            mixed,
+            true,
+        )?;
+        for format in ["json", "terraform"] {
+            for conditional in [false, true] {
+                let out = project.policy(format, conditional)?;
+                if diagnostic.is_some() {
+                    assert_eq!(out.status.code(), Some(1));
+                    assert_eq!(
+                        out.stdout,
+                        Vec::<u8>::new(),
+                        "partial endpoint policy escaped"
+                    );
+                    let error = String::from_utf8(out.stderr)?;
+                    assert!(error.contains("sagemaker:InvokeEndpoint"), "{error}");
+                    assert!(error.contains("entire request"), "{error}");
+                } else {
+                    assert!(
+                        out.status.success(),
+                        "{}",
+                        String::from_utf8_lossy(&out.stderr)
+                    );
+                    assert!(String::from_utf8(out.stdout)?.contains("sagemaker:InvokeEndpoint"));
                 }
             }
         }

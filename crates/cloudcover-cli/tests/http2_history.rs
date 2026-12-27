@@ -31,9 +31,9 @@ impl Project {
         // Controlled vendored type declarations exercise the real Go analyzer
         // offline. SDK implementation is never run. Immutable source evidence
         // and separate real-module probes establish the version/API identities.
-        let control = "github.com/aws/aws-sdk-go-v2/service/sagemakerruntime";
+        let control = "github.com/aws/aws-sdk-go-v2/service/s3";
         let extra = if mixed {
-            format!("\nrequire {control} v1.50.7\n")
+            format!("\nrequire {control} v1.45.1\n")
         } else {
             String::new()
         };
@@ -42,7 +42,7 @@ impl Project {
         if mixed {
             write!(
                 modules,
-                "# {control} v1.50.7\n## explicit; go 1.24.0\n{control}\n"
+                "# {control} v1.45.1\n## explicit; go 1.24.0\n{control}\n"
             )?;
         }
         project.write("vendor/modules.txt", &modules)?;
@@ -55,7 +55,7 @@ impl Project {
         };
         project.write(&format!("vendor/{MODULE}/client.go"), &format!("package http2\nimport \"context\"\nvar _ context.Context\ntype Client struct{{}}\nfunc (c *Client) Options() any {{return nil}}\n{api}"))?;
         if mixed {
-            project.write(&format!("vendor/{control}/client.go"), "package runtime\nimport \"context\"\ntype Client struct{}\nfunc (c *Client) InvokeEndpoint(ctx context.Context, input any) (any,error) {return nil,nil}\n")?;
+            project.write(&format!("vendor/{control}/client.go"), "package runtime\nimport \"context\"\ntype Client struct{}\nfunc (c *Client) ListBuckets(ctx context.Context, input any) (any,error) {return nil,nil}\n")?;
         }
         let import = if mixed {
             format!(";r \"{control}\"")
@@ -69,7 +69,7 @@ impl Project {
             "c.Options()".into()
         };
         let extra_call = if mixed {
-            ";normal.InvokeEndpoint(ctx,nil)"
+            ";normal.ListBuckets(ctx,nil)"
         } else {
             ""
         };
@@ -168,11 +168,11 @@ fn known_getters_and_pre_operation_versions_are_not_fabricated_api_calls()
                         if mixed {
                             assert_eq!(
                                 statements[0]["Action"],
-                                serde_json::json!(["sagemaker:InvokeEndpoint"])
+                                serde_json::json!(["s3:ListAllMyBuckets"])
                             );
                         }
                     } else {
-                        assert_eq!(text.contains("sagemaker:InvokeEndpoint"), mixed);
+                        assert_eq!(text.contains("s3:ListAllMyBuckets"), mixed);
                     }
                 }
             }
