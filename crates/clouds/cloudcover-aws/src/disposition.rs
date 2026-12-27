@@ -119,7 +119,7 @@ const ASSURANCE_QUERY_REVIEW: &[OperationDisposition] = &[
     },
 ];
 
-// The pinned action-only Payments and Assurance documents synthesize same-name operations,
+// Action-only service documents can synthesize same-name operations,
 // but do not establish their complete authorization. Refreshed operation links
 // are evidence, not approval of their applicability or concrete scope. New SDK mappings must not
 // turn that incomplete evidence into a usable policy. Keep these exact operations
@@ -129,6 +129,13 @@ const BILLING_REVIEW_MESSAGE: &str = "Incomplete operation authorization: the hi
 const ASSURANCE_ROLE_REVIEW_MESSAGE: &str = "Unreviewed request-dependent authorization: the Assurance operation record links iam:PassRole with iam:PassedToService=assurance.amazonaws.com, but a catalog link does not establish request applicability. operatorRole and identityStore.config.identityCenterRole (identityStore.identityCenterRole on create) require concrete requested role scope and separate review. SDK request arguments are not retained: explicit, omitted and unresolved role inputs remain unsupported, not permissionless. Policy generation is blocked for the entire request in both conditional modes; no PassRole grant, role ARN template or policy condition is inferred.";
 const ASSURANCE_INVITATION_REVIEW_MESSAGE: &str = "Conflicting operation authorization: the Assurance SAR operation record links iam:PassRole with iam:PassedToService=assurance.amazonaws.com, while the AcceptInvitation API and SDK model accept only environmentArn and document iam:CreateServiceLinkedRole. Neither absent role input nor a concrete environment ARN resolves this evidence conflict. Review the service-linked-role requirements and concrete scope before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no PassRole grant, service-linked-role grant, role ARN template or policy condition is inferred. API evidence: https://docs.aws.amazon.com/assurance/latest/APIReference/API_AcceptInvitation.html";
 const INCOMPLETE_OPERATION_AUTHORIZATION: &[OperationDisposition] = &[
+    OperationDisposition {
+        service: "startups",
+        operation: "GetSpendSummary",
+        kind: "manual_review",
+        message: "Incomplete caller-authorized FAS dependencies: GetSpendSummary uses the caller identity for ce:GetCostAndUsage, ce:GetCostForecast, billing:GetCredits and aws-portal:ViewBilling. These documented requirements are absent from the pinned FAS supplement. The empty SDK input does not select a dependency-free request. Review the complete downstream authorization before supplying a separately reviewed policy. Policy generation is blocked for the entire request in both conditional modes; no additional permissions or conditions are inferred.",
+        source: "https://docs.aws.amazon.com/startupadvisor/latest/userguide/security-iam-service-with-iam.html",
+    },
     OperationDisposition {
         service: "assurance",
         operation: "AcceptInvitation",
