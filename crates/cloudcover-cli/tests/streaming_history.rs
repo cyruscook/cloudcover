@@ -142,6 +142,11 @@ fn historical_streaming_calls_are_complete_or_reject_without_stdout() -> Result<
             None,
         ),
     ] {
+        let expected_action = if service == "context" {
+            context_streaming_action()?
+        } else {
+            expected_action
+        };
         let module = format!("github.com/aws/aws-sdk-go-v2/service/{service}");
         for mixed in [false, true] {
             let project = Project::new(&module, operation, version, true, mixed, true)?;
@@ -154,6 +159,26 @@ fn historical_streaming_calls_are_complete_or_reject_without_stdout() -> Result<
                         let policy = String::from_utf8(output.stdout)?;
                         assert!(policy.contains(action), "{service} {policy}");
                         assert_eq!(policy.contains("s3:ListAllMyBuckets"), mixed);
+                        if service == "context" {
+                            let arn = "arn:${Partition}:context:${Region}:${Account}:agent-context/${AgentContextId}";
+                            let rendered_arn = if format == "terraform" {
+                                arn.replace("${", "$${")
+                            } else {
+                                arn.to_owned()
+                            };
+                            assert!(policy.contains(&rendered_arn), "{policy}");
+                            if format == "json" {
+                                let parsed: serde_json::Value = serde_json::from_str(&policy)?;
+                                let statements =
+                                    parsed["Statement"].as_array().ok_or("statements")?;
+                                let statement = statements
+                                    .iter()
+                                    .find(|s| s["Action"] == serde_json::json!([action]))
+                                    .ok_or("Context statement")?;
+                                assert_eq!(statement["Resource"], arn);
+                                assert_eq!(statements.len(), if mixed { 2 } else { 1 });
+                            }
+                        }
                     } else {
                         assert_eq!(output.status.code(), Some(1), "{service} {error}");
                         assert!(output.stdout.is_empty(), "{service} leaked partial policy");
@@ -176,6 +201,81 @@ fn historical_streaming_calls_are_complete_or_reject_without_stdout() -> Result<
         }
     }
     Ok(())
+}
+
+// AWS Context is distinct from Bedrock Agent Runtime. The historical catalogue
+// lacks this service; the reviewed new operation has one agent-context-scoped
+// action. Do not turn any future metadata change into an automatic positive
+// control. Primary permission and request evidence:
+// https://docs.aws.amazon.com/context/latest/userguide/agentic-retrieval.html
+// https://docs.aws.amazon.com/context/latest/APIReference/API_AgenticRetrieveStream.html
+fn context_streaming_action() -> Result<Option<&'static str>, Box<dyn Error>> {
+    use serde_json::{Value, json};
+    let catalog: Value = serde_json::from_str(include_str!(
+        "../../clouds/cloudcover-aws/data/sar/catalog.json"
+    ))?;
+    let services: Vec<_> = catalog["services"]
+        .as_array()
+        .ok_or("services")?
+        .iter()
+        .filter(|s| s["service"] == "context")
+        .collect();
+    if services.is_empty() {
+        return Ok(None);
+    }
+    assert_eq!(services.len(), 1, "ambiguous Context service");
+    let document = &services[0]["document"];
+    for (key, name, expected) in [
+        (
+            "Operations",
+            "AgenticRetrieveStream",
+            json!({
+                "Name": "AgenticRetrieveStream",
+                "AuthorizedActions": [{"Name": "AgenticRetrieveStream", "Service": "context"}]
+            }),
+        ),
+        (
+            "Actions",
+            "AgenticRetrieveStream",
+            json!({
+                "Name": "AgenticRetrieveStream",
+                "Annotations": {"Properties": {"IsDataPlane": true, "IsList": false,
+                    "IsPermissionManagement": false, "IsTaggingOnly": false, "IsWrite": false}},
+                "Resources": [{"Name": "agent-context"}],
+                "SupportedBy": {"IAM Access Analyzer Policy Generation": false,
+                    "IAM Action Last Accessed": false}
+            }),
+        ),
+        (
+            "Resources",
+            "agent-context",
+            json!({
+                "Name": "agent-context",
+                "ARNFormats": ["arn:${Partition}:context:${Region}:${Account}:agent-context/${AgentContextId}"],
+                "ConditionKeys": ["aws:ResourceTag/${TagKey}"]
+            }),
+        ),
+    ] {
+        let rows: Vec<_> = document[key]
+            .as_array()
+            .ok_or("Context evidence")?
+            .iter()
+            .filter(|r| r["Name"] == name)
+            .collect();
+        assert_eq!(rows.len(), 1, "missing or ambiguous Context {key}");
+        let mut actual = rows[0].clone();
+        if key == "Operations" {
+            actual
+                .as_object_mut()
+                .ok_or("Context operation")?
+                .remove("SDK");
+        }
+        assert_eq!(
+            actual, expected,
+            "Context authorization evidence requires review"
+        );
+    }
+    Ok(Some("context:AgenticRetrieveStream"))
 }
 
 #[test]
