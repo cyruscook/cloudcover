@@ -27,19 +27,9 @@ impl Project {
         // Controlled vendored type declarations exercise the real Go analyzer
         // offline. SDK implementation is never run. Immutable source evidence
         // and separate real-module probes establish the version/API identities.
-        let (control, control_version, control_method) = if module.ends_with("/bedrockruntime") {
-            (
-                "github.com/aws/aws-sdk-go-v2/service/s3",
-                "1.45.1",
-                "GetObject",
-            )
-        } else {
-            (
-                "github.com/aws/aws-sdk-go-v2/service/sagemakerruntime",
-                "1.50.7",
-                "InvokeEndpoint",
-            )
-        };
+        let control = "github.com/aws/aws-sdk-go-v2/service/s3";
+        let control_version = "1.45.1";
+        let control_method = "ListBuckets";
         let extra = if mixed {
             format!("\nrequire {control} v{control_version}\n")
         } else {
@@ -207,6 +197,11 @@ fn check_streaming_cases<'a>(
     cases: impl Iterator<Item = (&'a str, &'a str, &'a str, Option<&'a str>)>,
 ) -> Result<(), Box<dyn Error>> {
     for (service, version, operation, expected_action) in cases {
+        let expected_action = if service == "context" {
+            context_streaming_action()?
+        } else {
+            expected_action
+        };
         let module = format!("github.com/aws/aws-sdk-go-v2/service/{service}");
         for mixed in [false, true] {
             let project = Project::new(&module, operation, version, true, mixed, true)?;
@@ -234,14 +229,27 @@ fn check_streaming_cases<'a>(
                         assert!(output.status.success(), "{service} {error}");
                         let policy = String::from_utf8(output.stdout)?;
                         assert!(policy.contains(action), "{service} {policy}");
-                        assert_eq!(
-                            policy.contains(if service == "bedrockruntime" {
-                                "s3:GetObject"
+                        assert_eq!(policy.contains("s3:ListAllMyBuckets"), mixed);
+                        if service == "context" {
+                            let arn = "arn:${Partition}:context:${Region}:${Account}:agent-context/${AgentContextId}";
+                            let rendered_arn = if format == "terraform" {
+                                arn.replace("${", "$${")
                             } else {
-                                "sagemaker:InvokeEndpoint"
-                            }),
-                            mixed
-                        );
+                                arn.to_owned()
+                            };
+                            assert!(policy.contains(&rendered_arn), "{policy}");
+                            if format == "json" {
+                                let parsed: serde_json::Value = serde_json::from_str(&policy)?;
+                                let statements =
+                                    parsed["Statement"].as_array().ok_or("statements")?;
+                                let statement = statements
+                                    .iter()
+                                    .find(|s| s["Action"] == serde_json::json!([action]))
+                                    .ok_or("Context statement")?;
+                                assert_eq!(statement["Resource"], arn);
+                                assert_eq!(statements.len(), if mixed { 2 } else { 1 });
+                            }
+                        }
                     } else {
                         assert_eq!(output.status.code(), Some(1), "{service} {error}");
                         assert!(output.stdout.is_empty(), "{service} leaked partial policy");
@@ -259,18 +267,86 @@ fn check_streaming_cases<'a>(
                 );
                 let policy = String::from_utf8(output.stdout)?;
                 assert!(!policy.contains(operation));
-                assert_eq!(
-                    policy.contains(if service == "bedrockruntime" {
-                        "s3:GetObject"
-                    } else {
-                        "sagemaker:InvokeEndpoint"
-                    }),
-                    mixed
-                );
+                assert_eq!(policy.contains("s3:ListAllMyBuckets"), mixed);
             }
         }
     }
     Ok(())
+}
+
+// AWS Context is distinct from Bedrock Agent Runtime. The historical catalogue
+// lacks this service; the reviewed new operation has one agent-context-scoped
+// action. Do not turn any future metadata change into an automatic positive
+// control. Primary permission and request evidence:
+// https://docs.aws.amazon.com/context/latest/userguide/agentic-retrieval.html
+// https://docs.aws.amazon.com/context/latest/APIReference/API_AgenticRetrieveStream.html
+fn context_streaming_action() -> Result<Option<&'static str>, Box<dyn Error>> {
+    use serde_json::{Value, json};
+    let catalog: Value = serde_json::from_str(include_str!(
+        "../../clouds/cloudcover-aws/data/sar/catalog.json"
+    ))?;
+    let services: Vec<_> = catalog["services"]
+        .as_array()
+        .ok_or("services")?
+        .iter()
+        .filter(|s| s["service"] == "context")
+        .collect();
+    if services.is_empty() {
+        return Ok(None);
+    }
+    assert_eq!(services.len(), 1, "ambiguous Context service");
+    let document = &services[0]["document"];
+    for (key, name, expected) in [
+        (
+            "Operations",
+            "AgenticRetrieveStream",
+            json!({
+                "Name": "AgenticRetrieveStream",
+                "AuthorizedActions": [{"Name": "AgenticRetrieveStream", "Service": "context"}]
+            }),
+        ),
+        (
+            "Actions",
+            "AgenticRetrieveStream",
+            json!({
+                "Name": "AgenticRetrieveStream",
+                "Annotations": {"Properties": {"IsDataPlane": true, "IsList": false,
+                    "IsPermissionManagement": false, "IsTaggingOnly": false, "IsWrite": false}},
+                "Resources": [{"Name": "agent-context"}],
+                "SupportedBy": {"IAM Access Analyzer Policy Generation": false,
+                    "IAM Action Last Accessed": false}
+            }),
+        ),
+        (
+            "Resources",
+            "agent-context",
+            json!({
+                "Name": "agent-context",
+                "ARNFormats": ["arn:${Partition}:context:${Region}:${Account}:agent-context/${AgentContextId}"],
+                "ConditionKeys": ["aws:ResourceTag/${TagKey}"]
+            }),
+        ),
+    ] {
+        let rows: Vec<_> = document[key]
+            .as_array()
+            .ok_or("Context evidence")?
+            .iter()
+            .filter(|r| r["Name"] == name)
+            .collect();
+        assert_eq!(rows.len(), 1, "missing or ambiguous Context {key}");
+        let mut actual = rows[0].clone();
+        if key == "Operations" {
+            actual
+                .as_object_mut()
+                .ok_or("Context operation")?
+                .remove("SDK");
+        }
+        assert_eq!(
+            actual, expected,
+            "Context authorization evidence requires review"
+        );
+    }
+    Ok(Some("context:AgenticRetrieveStream"))
 }
 
 #[test]
@@ -294,6 +370,76 @@ fn agentic_retrieval_rejects_direct_and_mixed_requests_at_history_boundaries()
                     ] {
                         assert!(error.contains(text), "{error}");
                     }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn endpoint_control_preserves_history_or_rejects_whole_request() -> Result<(), Box<dyn Error>> {
+    let provider = cloudcover_aws::AwsProvider::new();
+    let method = cloudcover_core::ApiMethod::new("sagemaker", "InvokeEndpoint");
+    let diagnostic = provider.authorization_disposition(&method);
+    let catalog: serde_json::Value = serde_json::from_str(include_str!(
+        "../../clouds/cloudcover-aws/data/sar/catalog.json"
+    ))?;
+    let links = catalog["services"]
+        .as_array()
+        .ok_or("services")?
+        .iter()
+        .find(|s| s["service"] == "sagemaker")
+        .ok_or("service")?["document"]["Operations"]
+        .as_array()
+        .ok_or("operations")?
+        .iter()
+        .find(|o| o["Name"] == "InvokeEndpoint")
+        .ok_or("operation")?["AuthorizedActions"]
+        .as_array()
+        .ok_or("links")?;
+    let held = links
+        .iter()
+        .any(|a| a["Service"] == "sagemaker" && a["Name"] == "CallWithBearerToken");
+    assert_eq!(
+        diagnostic.is_some(),
+        held,
+        "known refreshed carrier must retain its hold"
+    );
+    if let Some(d) = diagnostic {
+        assert!(d.blocks_policy());
+        assert_eq!(d.kind, "manual_review");
+        assert!(d.message.contains("sagemaker:CallWithBearerToken"));
+    }
+    for mixed in [false, true] {
+        let project = Project::new(
+            "github.com/aws/aws-sdk-go-v2/service/sagemakerruntime",
+            "InvokeEndpoint",
+            "1.50.7",
+            true,
+            mixed,
+            true,
+        )?;
+        for format in ["json", "terraform"] {
+            for conditional in [false, true] {
+                let out = project.policy(format, conditional)?;
+                if diagnostic.is_some() {
+                    assert_eq!(out.status.code(), Some(1));
+                    assert_eq!(
+                        out.stdout,
+                        Vec::<u8>::new(),
+                        "partial endpoint policy escaped"
+                    );
+                    let error = String::from_utf8(out.stderr)?;
+                    assert!(error.contains("sagemaker:InvokeEndpoint"), "{error}");
+                    assert!(error.contains("entire request"), "{error}");
+                } else {
+                    assert!(
+                        out.status.success(),
+                        "{}",
+                        String::from_utf8_lossy(&out.stderr)
+                    );
+                    assert!(String::from_utf8(out.stdout)?.contains("sagemaker:InvokeEndpoint"));
                 }
             }
         }

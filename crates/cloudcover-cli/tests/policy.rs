@@ -10,6 +10,41 @@ fn terraform_fixture_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/aws-terraform")
 }
 
+struct PermittedTerraformFixture(PathBuf);
+impl PermittedTerraformFixture {
+    fn new() -> Result<Self, Box<dyn Error>> {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let fixture = Self(std::env::temp_dir().join(format!(
+            "cloudcover lifecycle control-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        )));
+        std::fs::create_dir(&fixture.0)?;
+        for name in [
+            "main.tf",
+            ".terraform.lock.hcl",
+            ".terraform/modules/modules.json",
+            ".terraform/modules/storage/main.tf",
+        ] {
+            let mut contents = std::fs::read_to_string(terraform_fixture_dir().join(name))?;
+            if name == "main.tf" {
+                let gateway = "resource \"aws_bedrockagentcore_gateway\" \"root\" {}";
+                assert_eq!(contents.matches(gateway).count(), 1);
+                contents = contents.replace(gateway, "");
+            }
+            let path = fixture.0.join(name);
+            std::fs::create_dir_all(path.parent().ok_or("fixture parent")?)?;
+            std::fs::write(path, contents)?;
+        }
+        Ok(fixture)
+    }
+}
+impl Drop for PermittedTerraformFixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 fn run_policy(arguments: &[&str]) -> Result<std::process::Output, Box<dyn Error>> {
     Ok(Command::new(env!("CARGO_BIN_EXE_cloudcover"))
         .args(arguments)
@@ -111,7 +146,8 @@ fn shorthand_matches_explicit_language_output() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn emits_full_lifecycle_policy_for_initialized_terraform_modules() -> Result<(), Box<dyn Error>> {
-    let fixture = terraform_fixture_dir().to_string_lossy().into_owned();
+    let permitted = PermittedTerraformFixture::new()?;
+    let fixture = permitted.0.to_string_lossy().into_owned();
     let output = run_policy(&["policy", "--language", "terraform", &fixture])?;
 
     assert!(
@@ -127,7 +163,6 @@ fn emits_full_lifecycle_policy_for_initialized_terraform_modules() -> Result<(),
         "s3:CreateBucket",
         "s3:DeleteBucket",
         "s3:PutBucketPolicy",
-        "bedrock-agentcore:CreateGateway",
         "cognito-idp:CreateUserPool",
         "cognito-identity:CreateIdentityPool",
         "apigateway:POST",
@@ -202,7 +237,8 @@ fn emits_plan_permissions_in_json_and_hcl() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn combines_terraform_lifecycle_options() -> Result<(), Box<dyn Error>> {
-    let fixture = terraform_fixture_dir().to_string_lossy().into_owned();
+    let permitted = PermittedTerraformFixture::new()?;
+    let fixture = permitted.0.to_string_lossy().into_owned();
     let output = run_policy(&[
         "policy",
         "--language",
@@ -483,6 +519,79 @@ fn emits_terraform_policy_without_module_manifest() -> Result<(), Box<dyn Error>
     let actions = collect_actions(&parse_stdout_json(&output)?)?;
     for action in ["s3:CreateBucket", "s3:DeleteBucket", "ecr:DescribeImages"] {
         assert!(actions.contains(&action.to_owned()), "missing {action}");
+    }
+    Ok(())
+}
+
+#[test]
+fn gateway_lifecycle_preserves_history_or_rejects_whole_request() -> Result<(), Box<dyn Error>> {
+    let provider = cloudcover_aws::AwsProvider::new();
+    let method = cloudcover_core::ApiMethod::new("bedrock-agentcore", "UpdateGateway");
+    let diagnostic = provider.authorization_disposition(&method);
+    let catalog: serde_json::Value = serde_json::from_str(include_str!(
+        "../../clouds/cloudcover-aws/data/sar/catalog.json"
+    ))?;
+    let links = catalog["services"]
+        .as_array()
+        .ok_or("services")?
+        .iter()
+        .find(|s| s["service"] == "bedrock-agentcore")
+        .ok_or("service")?["document"]["Operations"]
+        .as_array()
+        .ok_or("operations")?
+        .iter()
+        .find(|o| o["Name"] == "UpdateGateway")
+        .ok_or("operation")?["AuthorizedActions"]
+        .as_array()
+        .ok_or("links")?;
+    let held = links
+        .iter()
+        .any(|a| a["Service"] == "bedrock-agentcore" && a["Name"] == "CreateGateway");
+    assert_eq!(
+        diagnostic.is_some(),
+        held,
+        "known refreshed carrier must retain its hold"
+    );
+    if let Some(d) = diagnostic {
+        assert!(d.blocks_policy());
+        assert_eq!(d.kind, "manual_review");
+        assert!(d.message.contains("bedrock-agentcore:CreateGateway"));
+    }
+    let fixture = terraform_fixture_dir().to_string_lossy().into_owned();
+    for format in ["json", "terraform"] {
+        for conditional in [false, true] {
+            for selected in [false, true] {
+                let mut args = vec!["policy", "--language", "terraform", "--format", format];
+                if conditional {
+                    args.push("--include-conditional");
+                }
+                if selected {
+                    args.extend(["--lifecycle", "create,update,delete"]);
+                }
+                args.push(&fixture);
+                let out = run_policy(&args)?;
+                if diagnostic.is_some() {
+                    assert_eq!(out.status.code(), Some(1));
+                    assert_eq!(
+                        out.stdout,
+                        Vec::<u8>::new(),
+                        "partial Gateway policy escaped"
+                    );
+                    let error = String::from_utf8(out.stderr)?;
+                    assert!(error.contains("bedrock-agentcore:UpdateGateway"), "{error}");
+                    assert!(error.contains("entire request"), "{error}");
+                } else {
+                    assert!(
+                        out.status.success(),
+                        "{}",
+                        String::from_utf8_lossy(&out.stderr)
+                    );
+                    assert!(
+                        String::from_utf8(out.stdout)?.contains("bedrock-agentcore:CreateGateway")
+                    );
+                }
+            }
+        }
     }
     Ok(())
 }
