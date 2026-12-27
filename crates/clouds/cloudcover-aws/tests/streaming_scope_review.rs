@@ -74,7 +74,22 @@ fn reviewed_direct_authorization_keeps_exact_scope_without_workflow_dependencies
             case["service"].as_str().ok_or("service")?,
             case["operation"].as_str().ok_or("operation")?,
         );
-        assert!(provider.authorization_disposition(&method).is_none());
+        if let Some(disposition) = provider.authorization_disposition(&method) {
+            assert_eq!(method.service(), "bedrock");
+            assert_eq!(method.name(), "InvokeModelWithBidirectionalStream");
+            assert!(disposition.blocks_policy());
+            assert!(
+                provider
+                    .permissions_policy(std::slice::from_ref(&method))
+                    .is_err()
+            );
+            assert!(
+                provider
+                    .permissions_policy_hcl(std::slice::from_ref(&method))
+                    .is_err()
+            );
+            continue;
+        }
         assert_eq!(
             provider.permissions_policy(std::slice::from_ref(&method))?,
             case["policy"]

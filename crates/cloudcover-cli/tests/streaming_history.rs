@@ -27,9 +27,21 @@ impl Project {
         // Controlled vendored type declarations exercise the real Go analyzer
         // offline. SDK implementation is never run. Immutable source evidence
         // and separate real-module probes establish the version/API identities.
-        let control = "github.com/aws/aws-sdk-go-v2/service/sagemakerruntime";
+        let (control, control_version, control_method) = if module.ends_with("/bedrockruntime") {
+            (
+                "github.com/aws/aws-sdk-go-v2/service/s3",
+                "1.45.1",
+                "GetObject",
+            )
+        } else {
+            (
+                "github.com/aws/aws-sdk-go-v2/service/sagemakerruntime",
+                "1.50.7",
+                "InvokeEndpoint",
+            )
+        };
         let extra = if mixed {
-            format!("\nrequire {control} v1.50.7\n")
+            format!("\nrequire {control} v{control_version}\n")
         } else {
             String::new()
         };
@@ -38,7 +50,7 @@ impl Project {
         if mixed {
             write!(
                 modules,
-                "# {control} v1.50.7\n## explicit; go 1.24.0\n{control}\n"
+                "# {control} v{control_version}\n## explicit; go 1.24.0\n{control}\n"
             )?;
         }
         project.write("vendor/modules.txt", &modules)?;
@@ -51,7 +63,7 @@ impl Project {
         };
         project.write(&format!("vendor/{module}/client.go"), &format!("package http2\nimport \"context\"\nvar _ context.Context\ntype Client struct{{}}\nfunc (c *Client) Options() any {{return nil}}\n{api}"))?;
         if mixed {
-            project.write(&format!("vendor/{control}/client.go"), "package runtime\nimport \"context\"\ntype Client struct{}\nfunc (c *Client) InvokeEndpoint(ctx context.Context, input any) (any,error) {return nil,nil}\n")?;
+            project.write(&format!("vendor/{control}/client.go"), &format!("package runtime\nimport \"context\"\ntype Client struct{{}}\nfunc (c *Client) {control_method}(ctx context.Context, input any) (any,error) {{return nil,nil}}\n"))?;
         }
         let import = if mixed {
             format!(";r \"{control}\"")
@@ -65,9 +77,9 @@ impl Project {
             "c.Options()".into()
         };
         let extra_call = if mixed {
-            ";normal.InvokeEndpoint(ctx,nil)"
+            format!(";normal.{control_method}(ctx,nil)")
         } else {
-            ""
+            String::new()
         };
         project.write("main.go", &format!("package fixture\nimport(\"context\";h \"{module}\"{import})\nfunc Run(ctx context.Context,c *h.Client{param}){{{call}{extra_call}}}\n"))?;
         Ok(project)
@@ -102,46 +114,99 @@ impl Drop for Project {
     }
 }
 
+const STREAMING_CASES: &[(&str, &str, &str, Option<&str>)] = &[
+    ("assurance", "1.0.0", "Chat", Some("assurance:Chat")),
+    (
+        "bedrockruntime",
+        "1.64.3",
+        "Converse",
+        Some("bedrock:InvokeModel"),
+    ),
+    (
+        "bedrockruntime",
+        "1.64.3",
+        "ConverseStream",
+        Some("bedrock:InvokeModelWithResponseStream"),
+    ),
+    (
+        "bedrockruntime",
+        "1.64.3",
+        "InvokeModel",
+        Some("bedrock:InvokeModel"),
+    ),
+    (
+        "bedrockruntime",
+        "1.64.3",
+        "InvokeModelWithResponseStream",
+        Some("bedrock:InvokeModelWithResponseStream"),
+    ),
+    (
+        "bedrockruntime",
+        "1.64.3",
+        "StartAsyncInvoke",
+        Some("bedrock:InvokeModel"),
+    ),
+    ("bedrockagentcore", "1.62.1", "InvokeHarness", None),
+    (
+        "bedrockagentcore",
+        "1.62.1",
+        "InvokeAgentRuntimeCommand",
+        None,
+    ),
+    (
+        "bedrockagentruntime",
+        "1.67.5",
+        "AgenticRetrieveStream",
+        None,
+    ),
+    (
+        "bedrockruntime",
+        "1.64.3",
+        "InvokeModelWithBidirectionalStream",
+        Some("bedrock:InvokeModel"),
+    ),
+    (
+        "connecthealth",
+        "1.16.3",
+        "StartMedicalScribeListeningSession",
+        Some("health-agent:StartMedicalScribeListeningSession"),
+    ),
+    ("context", "1.0.0", "AgenticRetrieveStream", None),
+    ("devopsagent", "1.26.0", "SendMessage", None),
+    ("polly", "1.69.3", "StartSpeechSynthesisStream", None),
+    (
+        "sagemakergatewayruntime",
+        "1.0.3",
+        "InvokeGlobalInferenceGatewayWithResponseStream",
+        None,
+    ),
+];
+
 #[test]
 fn historical_streaming_calls_are_complete_or_reject_without_stdout() -> Result<(), Box<dyn Error>>
 {
-    for (service, version, operation, expected_action) in [
-        ("assurance", "1.0.0", "Chat", Some("assurance:Chat")),
-        ("bedrockagentcore", "1.62.1", "InvokeHarness", None),
-        (
-            "bedrockagentcore",
-            "1.62.1",
-            "InvokeAgentRuntimeCommand",
-            None,
-        ),
-        (
-            "bedrockagentruntime",
-            "1.67.5",
-            "AgenticRetrieveStream",
-            None,
-        ),
-        (
-            "bedrockruntime",
-            "1.64.3",
-            "InvokeModelWithBidirectionalStream",
-            Some("bedrock:InvokeModel"),
-        ),
-        (
-            "connecthealth",
-            "1.16.3",
-            "StartMedicalScribeListeningSession",
-            Some("health-agent:StartMedicalScribeListeningSession"),
-        ),
-        ("context", "1.0.0", "AgenticRetrieveStream", None),
-        ("devopsagent", "1.26.0", "SendMessage", None),
-        ("polly", "1.69.3", "StartSpeechSynthesisStream", None),
-        (
-            "sagemakergatewayruntime",
-            "1.0.3",
-            "InvokeGlobalInferenceGatewayWithResponseStream",
-            None,
-        ),
-    ] {
+    check_streaming_cases(
+        STREAMING_CASES
+            .iter()
+            .copied()
+            .filter(|case| case.0 != "bedrockruntime"),
+    )
+}
+
+#[test]
+fn inference_scope_preserves_history_or_rejects_all_cli_output() -> Result<(), Box<dyn Error>> {
+    check_streaming_cases(
+        STREAMING_CASES
+            .iter()
+            .copied()
+            .filter(|case| case.0 == "bedrockruntime"),
+    )
+}
+
+fn check_streaming_cases<'a>(
+    cases: impl Iterator<Item = (&'a str, &'a str, &'a str, Option<&'a str>)>,
+) -> Result<(), Box<dyn Error>> {
+    for (service, version, operation, expected_action) in cases {
         let module = format!("github.com/aws/aws-sdk-go-v2/service/{service}");
         for mixed in [false, true] {
             let project = Project::new(&module, operation, version, true, mixed, true)?;
@@ -149,11 +214,34 @@ fn historical_streaming_calls_are_complete_or_reject_without_stdout() -> Result<
                 for conditional in [false, true] {
                     let output = project.policy(format, conditional)?;
                     let error = String::from_utf8(output.stderr)?;
+                    let scope_blocked = service == "bedrockruntime"
+                        && cloudcover_aws::AwsProvider::new()
+                            .authorization_disposition(&cloudcover_core::ApiMethod::new(
+                                "bedrock", operation,
+                            ))
+                            .is_some_and(cloudcover_aws::OperationDisposition::blocks_policy);
+                    if scope_blocked {
+                        assert_eq!(output.status.code(), Some(1));
+                        assert_eq!(
+                            output.stdout,
+                            Vec::<u8>::new(),
+                            "partial inference policy escaped"
+                        );
+                        assert!(error.contains("operation-specific scope review"), "{error}");
+                        continue;
+                    }
                     if let Some(action) = expected_action {
                         assert!(output.status.success(), "{service} {error}");
                         let policy = String::from_utf8(output.stdout)?;
                         assert!(policy.contains(action), "{service} {policy}");
-                        assert_eq!(policy.contains("sagemaker:InvokeEndpoint"), mixed);
+                        assert_eq!(
+                            policy.contains(if service == "bedrockruntime" {
+                                "s3:GetObject"
+                            } else {
+                                "sagemaker:InvokeEndpoint"
+                            }),
+                            mixed
+                        );
                     } else {
                         assert_eq!(output.status.code(), Some(1), "{service} {error}");
                         assert!(output.stdout.is_empty(), "{service} leaked partial policy");
