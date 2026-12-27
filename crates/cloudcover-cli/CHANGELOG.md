@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10](https://github.com/cyruscook/cloudcover/compare/cloudcover-cli-v0.5.9...cloudcover-cli-v0.5.10) - 2026-12-27
+
+### Other
+
+- Guard changed Bedrock inference authorization scope ([#146](https://github.com/cyruscook/cloudcover/pull/146))
+- Preserve Payments policy holds across reviewed SAR evidence refreshes ([#144](https://github.com/cyruscook/cloudcover/pull/144))
+
 ## [0.5.9](https://github.com/cyruscook/cloudcover/compare/cloudcover-cli-v0.5.8...cloudcover-cli-v0.5.9) - 2026-12-26
 
 ### Other
