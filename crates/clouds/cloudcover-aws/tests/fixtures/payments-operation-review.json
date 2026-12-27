@@ -1,0 +1,46 @@
+{
+  "source": "https://servicereference.us-east-1.amazonaws.com/v1/payments/payments.json",
+  "source_sha256": "9abf8301644e749b262dfec09e49af2e67c676c63b4b5eab8e5098ff78a359b0",
+  "operations": [
+    {
+      "Name": "GetPaymentInstrument",
+      "AuthorizedActions": [
+        {
+          "Name": "GetPaymentInstrument",
+          "Service": "payments"
+        },
+        {
+          "Name": "ViewPaymentMethods",
+          "Service": "aws-portal"
+        }
+      ],
+      "SDK": [
+        {
+          "Name": "payments",
+          "Method": "get_payment_instrument",
+          "Package": "Boto3"
+        }
+      ]
+    },
+    {
+      "Name": "ListPaymentInstruments",
+      "AuthorizedActions": [
+        {
+          "Name": "ListPaymentInstruments",
+          "Service": "payments"
+        },
+        {
+          "Name": "ViewPaymentMethods",
+          "Service": "aws-portal"
+        }
+      ],
+      "SDK": [
+        {
+          "Name": "payments",
+          "Method": "list_payment_instruments",
+          "Package": "Boto3"
+        }
+      ]
+    }
+  ]
+}
