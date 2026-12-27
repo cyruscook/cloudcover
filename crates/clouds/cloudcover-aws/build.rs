@@ -13,6 +13,7 @@ const CACHE_FILE_NAME: &str = "actions-v2.rs";
 mod authorization_dispositions;
 mod authorization_evidence;
 mod authorization_supplement;
+mod bedrock_inference_scope;
 mod global_scope_preservation;
 mod passrole_preservation;
 
@@ -218,6 +219,8 @@ fn main() -> BuildResult<()> {
     println!("cargo:rerun-if-changed=data/authorization-dispositions.json");
     println!("cargo:rerun-if-changed=authorization_evidence.rs");
     println!("cargo:rerun-if-changed=global_scope_preservation.rs");
+    println!("cargo:rerun-if-changed=bedrock_inference_scope.rs");
+    println!("cargo:rerun-if-changed=data/bedrock-inference-scope-review.json");
     println!("cargo:rerun-if-changed=data/global-scope-preservation.json");
     println!("cargo:rerun-if-changed=passrole_preservation.rs");
     println!("cargo:rerun-if-changed=data/passrole-preservation.json");
@@ -822,6 +825,8 @@ mod tests {
         fn generate() -> BuildResult<String> {
             println!("cargo:rerun-if-changed=authorization_evidence.rs");
             println!("cargo:rerun-if-changed=global_scope_preservation.rs");
+            println!("cargo:rerun-if-changed=bedrock_inference_scope.rs");
+            println!("cargo:rerun-if-changed=data/bedrock-inference-scope-review.json");
             println!("cargo:rerun-if-changed=data/global-scope-preservation.json");
             println!("cargo:rerun-if-changed=passrole_preservation.rs");
             println!("cargo:rerun-if-changed=data/passrole-preservation.json");
