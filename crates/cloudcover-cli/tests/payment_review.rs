@@ -118,7 +118,11 @@ fn payment_reads_never_emit_empty_or_partial_cli_policies() -> Result<(), Box<dy
                 for conditional in [false, true] {
                     let out = project.policy(format, conditional)?;
                     assert_eq!(out.status.code(), Some(1));
-                    assert!(out.stdout.is_empty());
+                    assert_eq!(
+                        out.stdout,
+                        Vec::<u8>::new(),
+                        "partial Payments policy escaped"
+                    );
                     let error = String::from_utf8(out.stderr)?;
                     assert!(error.contains("aws-portal:ViewPaymentMethods"), "{error}");
                     assert!(error.contains("both conditional modes"), "{error}");
