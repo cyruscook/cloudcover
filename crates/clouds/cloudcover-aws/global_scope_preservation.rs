@@ -100,6 +100,7 @@ pub(super) fn generate(contents: &[u8]) -> BuildResult<String> {
             "crate::disposition::OperationDisposition {{ service: {service:?}, operation: {operation:?}, kind: \"manual_review\", message: {message:?}, source: {source:?} }},"
         )?;
     }
+    generated.push_str(&super::bedrock_inference_scope::generate(contents)?);
     generated.push_str("];\n");
     Ok(generated)
 }
