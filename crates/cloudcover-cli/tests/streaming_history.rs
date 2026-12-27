@@ -259,7 +259,14 @@ fn check_streaming_cases<'a>(
                 );
                 let policy = String::from_utf8(output.stdout)?;
                 assert!(!policy.contains(operation));
-                assert_eq!(policy.contains("sagemaker:InvokeEndpoint"), mixed);
+                assert_eq!(
+                    policy.contains(if service == "bedrockruntime" {
+                        "s3:GetObject"
+                    } else {
+                        "sagemaker:InvokeEndpoint"
+                    }),
+                    mixed
+                );
             }
         }
     }
